@@ -40,3 +40,19 @@ export class Conflict extends HttpError {
     super(409, message, "CONFLICT");
   }
 }
+
+export function isUniqueViolation(err: unknown, constraintName: string): boolean {
+  const visited = new Set<unknown>();
+  let current: unknown = err;
+  while (current && typeof current === "object" && !visited.has(current)) {
+    visited.add(current);
+    const e = current as { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
+    if (e.code === "23505") {
+      if (typeof e.constraint === "string" && e.constraint === constraintName) return true;
+      if (typeof e.message === "string" && e.message.includes(constraintName)) return true;
+    }
+    if (typeof e.message === "string" && e.message.includes(constraintName)) return true;
+    current = e.cause;
+  }
+  return false;
+}

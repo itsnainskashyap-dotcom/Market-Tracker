@@ -15,3 +15,4 @@ export * from "./platform-settings";
 export * from "./blockchain-check-logs";
 export * from "./support-tickets";
 export * from "./sessions";
+export * from "./tx-hash-claims";

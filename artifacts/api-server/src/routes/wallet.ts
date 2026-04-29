@@ -5,12 +5,19 @@ import {
   blockchainNetworksTable,
   walletsTable,
   sellOrdersTable,
+  txHashClaimsTable,
 } from "@workspace/db";
 import { desc, eq, sql } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/async-handler";
 import { requireAuth, type AuthedRequest } from "../auth/middleware";
-import { BadRequest, Conflict, Forbidden, NotFound } from "../lib/errors";
+import {
+  BadRequest,
+  Conflict,
+  Forbidden,
+  NotFound,
+  isUniqueViolation,
+} from "../lib/errors";
 import { getOrCreateWallet, runWalletDepositCheck } from "../services/wallet";
 import { getPlatformSettings } from "../lib/settings";
 import { buildExplorerUrl } from "../services/orders";
@@ -144,38 +151,64 @@ router.post(
     const amountStr = body.amountUsdt.toString();
     const txHashTrimmed = body.transactionHash.trim();
     const networkIdNum = body.networkId;
-    // Atomic: row-lock the wallet, increment pending with a SQL expression,
-    // and insert the wallet_transactions row inside the same transaction. If
-    // the insert fails (e.g. tx_hash partial-unique-index race), the pending
-    // increment is rolled back automatically — no orphaned pending balance.
-    const inserted = await db.transaction(async (tx) => {
-      const lockedRows = await tx.execute(
-        sql`SELECT id FROM ${walletsTable} WHERE id = ${wallet.id} FOR UPDATE`,
-      );
-      if (lockedRows.rows.length === 0) {
-        throw new BadRequest("Wallet missing");
-      }
-      await tx
-        .update(walletsTable)
-        .set({
-          pendingUsdt: sql`${walletsTable.pendingUsdt} + ${amountStr}::numeric`,
-          updatedAt: new Date(),
-        })
-        .where(eq(walletsTable.id, wallet.id));
-      return tx
-        .insert(walletTransactionsTable)
-        .values({
-          userId,
-          walletId: wallet.id,
-          type: "DEPOSIT_PENDING",
-          status: "PENDING",
-          amountUsdt: amountStr,
+    // Atomic: claim the global tx hash, row-lock the wallet, increment pending
+    // with a SQL expression, and insert the wallet_transactions row inside
+    // the same transaction. If the global claim insert fails (a sell order or
+    // earlier deposit already claimed this hash) the entire transaction
+    // rolls back — no orphaned pending balance and no double-credit possible.
+    let inserted: { id: number }[];
+    try {
+      inserted = await db.transaction(async (tx) => {
+        await tx.insert(txHashClaimsTable).values({
           txHash: txHashTrimmed,
           networkId: networkIdNum,
-          note: `Deposit submitted on ${networkRows[0].chainKey}`,
-        })
-        .returning();
-    });
+          claimType: "WALLET_DEPOSIT",
+          claimRefId: 0, // backfilled below
+          userId,
+        });
+        const lockedRows = await tx.execute(
+          sql`SELECT id FROM ${walletsTable} WHERE id = ${wallet.id} FOR UPDATE`,
+        );
+        if (lockedRows.rows.length === 0) {
+          throw new BadRequest("Wallet missing");
+        }
+        await tx
+          .update(walletsTable)
+          .set({
+            pendingUsdt: sql`${walletsTable.pendingUsdt} + ${amountStr}::numeric`,
+            updatedAt: new Date(),
+          })
+          .where(eq(walletsTable.id, wallet.id));
+        const ins = await tx
+          .insert(walletTransactionsTable)
+          .values({
+            userId,
+            walletId: wallet.id,
+            type: "DEPOSIT_PENDING",
+            status: "PENDING",
+            amountUsdt: amountStr,
+            txHash: txHashTrimmed,
+            networkId: networkIdNum,
+            note: `Deposit submitted on ${networkRows[0].chainKey}`,
+          })
+          .returning();
+        await tx
+          .update(txHashClaimsTable)
+          .set({ claimRefId: ins[0].id })
+          .where(eq(txHashClaimsTable.txHash, txHashTrimmed));
+        return ins;
+      });
+    } catch (err) {
+      if (err instanceof Conflict) throw err;
+      if (
+        isUniqueViolation(err, "tx_hash_claims_tx_hash_unique") ||
+        isUniqueViolation(err, "wallet_transactions_tx_hash_unique") ||
+        isUniqueViolation(err, "sell_orders_transaction_hash_unique")
+      ) {
+        throw new Conflict("This transaction hash has already been used");
+      }
+      throw err;
+    }
 
     // Try to verify immediately
     try {

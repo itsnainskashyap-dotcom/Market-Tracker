@@ -8,12 +8,19 @@ import {
   walletTransactionsTable,
   payoutMethodsTable,
   notificationsTable,
+  txHashClaimsTable,
 } from "@workspace/db";
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/async-handler";
 import { requireAuth, type AuthedRequest } from "../auth/middleware";
-import { BadRequest, Conflict, Forbidden, NotFound } from "../lib/errors";
+import {
+  BadRequest,
+  Conflict,
+  Forbidden,
+  NotFound,
+  isUniqueViolation,
+} from "../lib/errors";
 import { generateOrderNumber } from "../lib/order-numbers";
 import {
   decimalAdd,
@@ -383,41 +390,59 @@ router.post(
       throw new BadRequest("Transaction submission only applies to external deposits");
     }
     if (!r.order.networkId) throw new BadRequest("Select a network first");
-    // Validate uniqueness via DB constraint; precheck for nicer error
-    const existing = await db
-      .select({ id: sellOrdersTable.id })
-      .from(sellOrdersTable)
-      .where(eq(sellOrdersTable.transactionHash, txHash))
-      .limit(1);
-    if (existing.length > 0 && existing[0].id !== orderId) {
-      throw new Conflict("This transaction hash is already used by another order");
-    }
-    // Strict allowed-predecessor guard: only let the user attach a tx hash to
-    // orders that are still awaiting one. Without this, a user could
-    // overwrite a tx that's already in BLOCKCHAIN_CONFIRMED / PAYMENT_PROCESSING
-    // and regress the order state.
-    const updated = await db
-      .update(sellOrdersTable)
-      .set({
-        transactionHash: txHash,
-        status: "TX_SUBMITTED",
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(sellOrdersTable.id, orderId),
-          inArray(sellOrdersTable.status, [
-            "PENDING_PAYMENT",
-            "TX_SUBMITTED",
-            "FAILED_VERIFICATION",
-          ]),
-        ),
-      )
-      .returning({ id: sellOrdersTable.id });
-    if (updated.length === 0) {
-      throw new Conflict(
-        "Order is not awaiting a transaction submission in its current state",
-      );
+    // Atomically claim the global tx hash AND apply the strict allowed-
+    // predecessor state guard inside one DB transaction. Catching the global
+    // unique-index violation here closes the cross-flow replay path (same
+    // hash submitted as a wallet deposit + a sell order) at the DB layer.
+    const networkIdNum = r.order.networkId;
+    try {
+      await db.transaction(async (tx) => {
+        // Idempotency: if THIS order already owns the same hash, skip the
+        // claim insert. Otherwise the claim must not exist for any other
+        // ref / claim_type.
+        if (r.order.transactionHash !== txHash) {
+          await tx.insert(txHashClaimsTable).values({
+            txHash,
+            networkId: networkIdNum,
+            claimType: "SELL_ORDER",
+            claimRefId: orderId,
+            userId,
+          });
+        }
+        const updated = await tx
+          .update(sellOrdersTable)
+          .set({
+            transactionHash: txHash,
+            status: "TX_SUBMITTED",
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(sellOrdersTable.id, orderId),
+              inArray(sellOrdersTable.status, [
+                "PENDING_PAYMENT",
+                "TX_SUBMITTED",
+                "FAILED_VERIFICATION",
+              ]),
+            ),
+          )
+          .returning({ id: sellOrdersTable.id });
+        if (updated.length === 0) {
+          throw new Conflict(
+            "Order is not awaiting a transaction submission in its current state",
+          );
+        }
+      });
+    } catch (err) {
+      if (err instanceof Conflict) throw err;
+      if (
+        isUniqueViolation(err, "tx_hash_claims_tx_hash_unique") ||
+        isUniqueViolation(err, "sell_orders_transaction_hash_unique") ||
+        isUniqueViolation(err, "wallet_transactions_tx_hash_unique")
+      ) {
+        throw new Conflict("This transaction hash has already been used");
+      }
+      throw err;
     }
     await db.insert(notificationsTable).values({
       userId,
