@@ -1,7 +1,8 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Home, Wallet, ListOrdered, User, Bell, ArrowRightLeft } from "lucide-react";
-import { useGetCurrentUser, useListNotifications } from "@workspace/api-client-react";
+import { Home, Wallet, ListOrdered, User, ArrowRightLeft } from "lucide-react";
+import { useGetCurrentUser } from "@workspace/api-client-react";
+import { NotificationBell } from "@/components/notification-bell";
 
 interface UserLayoutProps {
   children: ReactNode;
@@ -10,23 +11,13 @@ interface UserLayoutProps {
 export function UserLayout({ children }: UserLayoutProps) {
   const [location] = useLocation();
   const { data: userResp } = useGetCurrentUser();
-  const { data: notifications } = useListNotifications();
-  
-  const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-background md:flex-row">
       {/* Mobile Header */}
       <header className="md:hidden sticky top-0 z-50 flex items-center justify-between px-4 h-16 bg-card border-b">
         <Link href="/dashboard" className="font-bold text-primary text-xl tracking-tight">USDTMarket</Link>
-        <div className="relative">
-          <Bell className="w-6 h-6 text-muted-foreground" />
-          {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
-              {unreadCount}
-            </span>
-          )}
-        </div>
+        <NotificationBell iconClassName="w-6 h-6 text-muted-foreground" />
       </header>
 
       {/* Desktop Sidebar */}
@@ -56,14 +47,7 @@ export function UserLayout({ children }: UserLayoutProps) {
       <main className="flex-1 pb-20 md:pb-0 relative max-w-full overflow-x-hidden">
         {/* Desktop Header */}
         <header className="hidden md:flex items-center justify-end px-8 h-16 border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-          <div className="relative cursor-pointer hover-elevate p-2 rounded-full">
-            <Bell className="w-5 h-5 text-muted-foreground" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
-                {unreadCount}
-              </span>
-            )}
-          </div>
+          <NotificationBell />
         </header>
 
         <div className="p-4 md:p-8 animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out fill-mode-both">
