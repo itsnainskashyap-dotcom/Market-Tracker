@@ -10,7 +10,7 @@ import { logger } from "./logger";
 // boot and across concurrent processes.
 export async function bootstrapDb(): Promise<void> {
   await db.execute(
-    sql`CREATE SEQUENCE IF NOT EXISTS order_number_seq START WITH 1000 INCREMENT BY 1`,
+    sql`CREATE SEQUENCE IF NOT EXISTS order_number_seq START WITH 1 INCREMENT BY 1`,
   );
   // One-shot canonicalization of already-stored hashes so that the new
   // canonical-write path is consistent with historical data. All current
