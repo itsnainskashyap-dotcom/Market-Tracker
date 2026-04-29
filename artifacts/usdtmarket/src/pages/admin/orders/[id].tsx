@@ -1,4 +1,5 @@
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useParams, Link } from "wouter";
 import { 
   useGetAdminOrder, 
@@ -47,17 +48,17 @@ export default function AdminOrderDetail() {
         toast.success("Order status rechecked");
         refetch();
       },
-      onError: (err) => toast.error(err.error || "Failed to recheck order")
+      onError: (err) => toast.error(getApiErrorMessage(err, "Failed to recheck order"))
     });
   };
 
   const handleMarkProcessing = () => {
-    markProcessing.mutate({ orderId: id }, {
+    markProcessing.mutate({ orderId: id, data: {} }, {
       onSuccess: () => {
         toast.success("Order marked as processing");
         refetch();
       },
-      onError: (err) => toast.error(err.error || "Failed to update status")
+      onError: (err) => toast.error(getApiErrorMessage(err, "Failed to update status"))
     });
   };
 
@@ -72,7 +73,7 @@ export default function AdminOrderDetail() {
         setPayoutRef("");
         refetch();
       },
-      onError: (err) => toast.error(err.error || "Failed to approve order")
+      onError: (err) => toast.error(getApiErrorMessage(err, "Failed to approve order"))
     });
   };
 
@@ -91,7 +92,7 @@ export default function AdminOrderDetail() {
         setRejectReason("");
         refetch();
       },
-      onError: (err) => toast.error(err.error || "Failed to reject order")
+      onError: (err) => toast.error(getApiErrorMessage(err, "Failed to reject order"))
     });
   };
 
@@ -104,7 +105,7 @@ export default function AdminOrderDetail() {
         toast.success("Note added");
         refetch();
       },
-      onError: (err) => toast.error(err.error || "Failed to add note")
+      onError: (err) => toast.error(getApiErrorMessage(err, "Failed to add note"))
     });
   };
 
@@ -121,7 +122,7 @@ export default function AdminOrderDetail() {
     return <AdminLayout><div className="text-center py-20">Order Not Found</div></AdminLayout>;
   }
 
-  const rawPayout = order.payoutDetailsSnapshotRaw as any;
+  const rawPayout = (order.payoutDetailsSnapshotRaw ?? null) as { type?: string; upiId?: string; accountNumber?: string; ifsc?: string; bankName?: string; accountHolderName?: string } | null;
 
   return (
     <AdminLayout>
@@ -182,7 +183,7 @@ export default function AdminOrderDetail() {
                           <span className="text-muted-foreground text-sm">UPI ID</span>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold bg-muted/50 px-2 py-1 rounded">{rawPayout.upiId}</span>
-                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(rawPayout.upiId)}>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(rawPayout.upiId ?? "")}>
                               <Copy className="w-3 h-3" />
                             </Button>
                           </div>
@@ -193,7 +194,7 @@ export default function AdminOrderDetail() {
                             <span className="text-muted-foreground text-sm">Account No.</span>
                             <div className="flex items-center gap-2">
                               <span className="font-mono font-bold bg-muted/50 px-2 py-1 rounded">{rawPayout.accountNumber}</span>
-                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(rawPayout.accountNumber)}>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(rawPayout.accountNumber ?? "")}>
                                 <Copy className="w-3 h-3" />
                               </Button>
                             </div>
@@ -255,19 +256,19 @@ export default function AdminOrderDetail() {
                 <CardTitle>Admin Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {[OrderStatus.TX_SUBMITTED, OrderStatus.BLOCKCHAIN_CHECKING].includes(order.status) && (
+                {([OrderStatus.TX_SUBMITTED, OrderStatus.BLOCKCHAIN_CHECKING] as OrderStatus[]).includes(order.status) && (
                   <Button className="w-full" variant="outline" onClick={handleRecheck} disabled={recheckTx.isPending}>
                     <RefreshCw className={`w-4 h-4 mr-2 ${recheckTx.isPending ? 'animate-spin' : ''}`} /> Recheck Chain
                   </Button>
                 )}
 
-                {[OrderStatus.BLOCKCHAIN_CONFIRMED].includes(order.status) && (
+                {order.status === OrderStatus.BLOCKCHAIN_CONFIRMED && (
                   <Button className="w-full" onClick={handleMarkProcessing} disabled={markProcessing.isPending}>
                     <RefreshCw className={`w-4 h-4 mr-2`} /> Mark Processing
                   </Button>
                 )}
 
-                {[OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING].includes(order.status) && (
+                {([OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING] as OrderStatus[]).includes(order.status) && (
                   <Dialog open={isApproveOpen} onOpenChange={setIsApproveOpen}>
                     <DialogTrigger asChild>
                       <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white">
@@ -289,7 +290,7 @@ export default function AdminOrderDetail() {
                   </Dialog>
                 )}
 
-                {[OrderStatus.PENDING_PAYMENT, OrderStatus.TX_SUBMITTED, OrderStatus.BLOCKCHAIN_CHECKING, OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING].includes(order.status) && (
+                {([OrderStatus.PENDING_PAYMENT, OrderStatus.TX_SUBMITTED, OrderStatus.BLOCKCHAIN_CHECKING, OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING] as OrderStatus[]).includes(order.status) && (
                   <Dialog open={isRejectOpen} onOpenChange={setIsRejectOpen}>
                     <DialogTrigger asChild>
                       <Button className="w-full" variant="destructive">

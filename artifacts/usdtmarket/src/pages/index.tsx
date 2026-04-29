@@ -1,4 +1,5 @@
 import { useListActiveFunds, useListActiveNetworks } from "@workspace/api-client-react";
+import { SafeSvg } from "@/components/safe-svg";
 import { Link } from "wouter";
 import { formatCrypto, formatMoney } from "@/lib/format";
 import { ArrowRight, ShieldCheck, Zap, Coins } from "lucide-react";
@@ -67,7 +68,7 @@ export default function Home() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
                       {fund.fundSvgIcon ? (
-                        <div dangerouslySetInnerHTML={{ __html: fund.fundSvgIcon }} className="w-10 h-10" />
+                        <SafeSvg svg={fund.fundSvgIcon} className="w-10 h-10" />
                       ) : (
                         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                           <Coins className="w-6 h-6" />

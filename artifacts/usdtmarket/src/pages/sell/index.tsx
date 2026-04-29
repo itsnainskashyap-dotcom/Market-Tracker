@@ -1,4 +1,6 @@
 import { UserLayout } from "@/components/layout/UserLayout";
+import { SafeSvg } from "@/components/safe-svg";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useState, useMemo } from "react";
 import { useLocation, Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -93,7 +95,7 @@ export default function Sell() {
         }
       },
       onError: (err) => {
-        toast.error(err.error || "Failed to create order");
+        toast.error(getApiErrorMessage(err, "Failed to create order"));
       }
     });
   };
@@ -106,7 +108,7 @@ export default function Sell() {
         setStep(5); // Deposit
       },
       onError: (err) => {
-        toast.error(err.error || "Failed to select network");
+        toast.error(getApiErrorMessage(err, "Failed to select network"));
       }
     });
   };
@@ -119,7 +121,7 @@ export default function Sell() {
         setLocation(`/orders/${orderId}`);
       },
       onError: (err) => {
-        toast.error(err.error || "Failed to submit transaction");
+        toast.error(getApiErrorMessage(err, "Failed to submit transaction"));
       }
     });
   };
@@ -156,7 +158,7 @@ export default function Sell() {
                     <div className="flex justify-between items-start">
                       <div className="flex items-center gap-2">
                         {fund.fundSvgIcon ? (
-                          <div dangerouslySetInnerHTML={{ __html: fund.fundSvgIcon }} className="w-8 h-8" />
+                          <SafeSvg svg={fund.fundSvgIcon} className="w-8 h-8" />
                         ) : (
                           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                             <Coins className="w-4 h-4" />
@@ -357,7 +359,7 @@ export default function Sell() {
                   >
                     <CardContent className="p-4 flex items-center gap-4">
                       {net.networkSvgIcon ? (
-                        <div dangerouslySetInnerHTML={{ __html: net.networkSvgIcon }} className="w-8 h-8" />
+                        <SafeSvg svg={net.networkSvgIcon} className="w-8 h-8" />
                       ) : (
                         <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">{net.chainKey}</div>
                       )}

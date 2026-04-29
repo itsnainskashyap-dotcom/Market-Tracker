@@ -1,4 +1,5 @@
 import { UserLayout } from "@/components/layout/UserLayout";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useGetProfile, useUpdateProfile, useListPayoutMethods, useCreatePayoutMethod, useDeletePayoutMethod, useSetDefaultPayoutMethod, useLogout, PayoutMethodType } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,7 @@ export default function Profile() {
         refetchPayouts();
       },
       onError: (err) => {
-        toast.error(err.error || "Failed to add payout method");
+        toast.error(getApiErrorMessage(err, "Failed to add payout method"));
       }
     });
   };

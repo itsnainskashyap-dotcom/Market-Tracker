@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRegisterWithEmail, useGetCurrentUser } from "@workspace/api-client-react";
@@ -48,7 +49,7 @@ export default function Register() {
           toast.success("Account created successfully!");
         },
         onError: (error) => {
-          toast.error(error.error || "Failed to create account.");
+          toast.error(getApiErrorMessage(error, "Failed to create account."));
         },
       }
     );

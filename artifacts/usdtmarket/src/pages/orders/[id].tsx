@@ -1,4 +1,5 @@
 import { UserLayout } from "@/components/layout/UserLayout";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useParams, Link } from "wouter";
 import { useGetOrder, useRecheckOrderTransaction, OrderStatus } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -25,7 +26,7 @@ export default function OrderDetail({ isSellFlow = false }: { isSellFlow?: boole
         refetch();
       },
       onError: (err) => {
-        toast.error(err.error || "Failed to recheck order");
+        toast.error(getApiErrorMessage(err, "Failed to recheck order"));
       }
     });
   };
@@ -94,14 +95,14 @@ export default function OrderDetail({ isSellFlow = false }: { isSellFlow?: boole
               />
               <TimelineStep 
                 title="Confirming" 
-                active={[OrderStatus.BLOCKCHAIN_CHECKING, OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED].includes(order.status)} 
-                done={[OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED].includes(order.status)} 
-                icon={[OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED].includes(order.status) ? <CheckCircle2 className="w-5 h-5" /> : <RefreshCw className={`w-5 h-5 ${order.status === OrderStatus.BLOCKCHAIN_CHECKING ? 'animate-spin' : ''}`} />} 
+                active={([OrderStatus.BLOCKCHAIN_CHECKING, OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED] as OrderStatus[]).includes(order.status)} 
+                done={([OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED] as OrderStatus[]).includes(order.status)} 
+                icon={([OrderStatus.BLOCKCHAIN_CONFIRMED, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED] as OrderStatus[]).includes(order.status) ? <CheckCircle2 className="w-5 h-5" /> : <RefreshCw className={`w-5 h-5 ${order.status === OrderStatus.BLOCKCHAIN_CHECKING ? 'animate-spin' : ''}`} />} 
                 subtitle={order.status === OrderStatus.BLOCKCHAIN_CHECKING ? `${order.confirmations} confs` : undefined}
               />
               <TimelineStep 
                 title="Payout" 
-                active={[OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED].includes(order.status)} 
+                active={([OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAYMENT_APPROVED] as OrderStatus[]).includes(order.status)} 
                 done={order.status === OrderStatus.PAYMENT_APPROVED} 
                 icon={order.status === OrderStatus.PAYMENT_APPROVED ? <CheckCircle2 className="w-5 h-5" /> : (order.status === OrderStatus.PAYMENT_PROCESSING ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Clock className="w-5 h-5" />)} 
               />
@@ -206,7 +207,7 @@ export default function OrderDetail({ isSellFlow = false }: { isSellFlow?: boole
                 </div>
               )}
             </CardContent>
-            {[OrderStatus.TX_SUBMITTED, OrderStatus.BLOCKCHAIN_CHECKING].includes(order.status) && (
+            {([OrderStatus.TX_SUBMITTED, OrderStatus.BLOCKCHAIN_CHECKING] as OrderStatus[]).includes(order.status) && (
               <CardFooter className="bg-muted/10 border-t p-4">
                 <Button 
                   variant="outline" 

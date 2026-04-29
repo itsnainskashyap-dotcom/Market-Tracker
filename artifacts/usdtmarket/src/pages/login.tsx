@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLoginWithEmail, useGetCurrentUser } from "@workspace/api-client-react";
@@ -37,7 +38,7 @@ export default function Login() {
           toast.success("Welcome back!");
         },
         onError: (error) => {
-          toast.error(error.error || "Failed to login. Please check your credentials.");
+          toast.error(getApiErrorMessage(error, "Failed to login. Please check your credentials."));
         },
       }
     );

@@ -1,5 +1,6 @@
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { useListAdminNetworks, useCreateNetwork, useUpdateNetwork, useDeleteNetwork, ChainKey } from "@workspace/api-client-react";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { useListAdminNetworks, useCreateNetwork, useUpdateNetwork, useDeleteNetwork, ChainKey, type BlockchainNetwork } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,18 @@ export default function AdminNetworksList() {
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    chainName: string;
+    chainKey: ChainKey;
+    tokenSymbol: string;
+    tokenContractAddress: string;
+    depositAddress: string;
+    requiredConfirmations: string;
+    minDeposit: string;
+    explorerUrlPattern: string;
+    isActive: boolean;
+    priority: string;
+  }>({
     chainName: "",
     chainKey: ChainKey.TRC20,
     tokenSymbol: "USDT",
@@ -44,7 +56,7 @@ export default function AdminNetworksList() {
     setIsOpen(true);
   };
 
-  const handleOpenEdit = (net: any) => {
+  const handleOpenEdit = (net: BlockchainNetwork) => {
     setEditingId(net.id);
     setFormData({
       chainName: net.chainName,
@@ -78,12 +90,12 @@ export default function AdminNetworksList() {
     if (editingId) {
       updateNet.mutate({ networkId: editingId, data: payload }, {
         onSuccess: () => { toast.success("Network updated"); setIsOpen(false); refetch(); },
-        onError: (err) => toast.error(err.error || "Failed to update network")
+        onError: (err) => toast.error(getApiErrorMessage(err, "Failed to update network"))
       });
     } else {
       createNet.mutate({ data: payload }, {
         onSuccess: () => { toast.success("Network created"); setIsOpen(false); refetch(); },
-        onError: (err) => toast.error(err.error || "Failed to create network")
+        onError: (err) => toast.error(getApiErrorMessage(err, "Failed to create network"))
       });
     }
   };
@@ -115,7 +127,7 @@ export default function AdminNetworksList() {
               </div>
               <div className="space-y-2">
                 <Label>Chain Key</Label>
-                <Select value={formData.chainKey} onValueChange={(v: any) => setFormData({...formData, chainKey: v})}>
+                <Select value={formData.chainKey} onValueChange={(v: string) => setFormData({...formData, chainKey: v as ChainKey})}>
                   <SelectTrigger><SelectValue/></SelectTrigger>
                   <SelectContent>
                     {Object.values(ChainKey).map(k => <SelectItem key={k} value={k}>{k}</SelectItem>)}

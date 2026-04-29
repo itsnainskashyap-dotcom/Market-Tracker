@@ -1,5 +1,7 @@
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { useListAdminFunds, useCreateFund, useUpdateFund, useDeleteFund } from "@workspace/api-client-react";
+import { SafeSvg } from "@/components/safe-svg";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { useListAdminFunds, useCreateFund, useUpdateFund, useDeleteFund, type Fund } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -46,7 +48,7 @@ export default function AdminFundsList() {
     setIsOpen(true);
   };
 
-  const handleOpenEdit = (fund: any) => {
+  const handleOpenEdit = (fund: Fund) => {
     setEditingId(fund.id);
     setFormData({
       fundName: fund.fundName,
@@ -84,7 +86,7 @@ export default function AdminFundsList() {
           setIsOpen(false);
           refetch();
         },
-        onError: (err) => toast.error(err.error || "Failed to update fund")
+        onError: (err) => toast.error(getApiErrorMessage(err, "Failed to update fund"))
       });
     } else {
       createFund.mutate({ data: payload }, {
@@ -93,7 +95,7 @@ export default function AdminFundsList() {
           setIsOpen(false);
           refetch();
         },
-        onError: (err) => toast.error(err.error || "Failed to create fund")
+        onError: (err) => toast.error(getApiErrorMessage(err, "Failed to create fund"))
       });
     }
   };
@@ -179,7 +181,7 @@ export default function AdminFundsList() {
                 <div className="flex justify-between items-start mb-4">
                   <div className="flex items-center gap-3">
                     {fund.fundSvgIcon ? (
-                      <div dangerouslySetInnerHTML={{ __html: fund.fundSvgIcon }} className="w-8 h-8" />
+                      <SafeSvg svg={fund.fundSvgIcon} className="w-8 h-8" />
                     ) : (
                       <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                         <Coins className="w-4 h-4" />

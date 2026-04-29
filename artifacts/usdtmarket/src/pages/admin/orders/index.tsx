@@ -38,7 +38,7 @@ export default function AdminOrdersList() {
                   onChange={e => setSearch(e.target.value)}
                 />
               </div>
-              <Select value={status} onValueChange={(v: any) => setStatus(v)}>
+              <Select value={status} onValueChange={(v: string) => setStatus(v as OrderStatus | "ALL")}>
                 <SelectTrigger className="w-full sm:w-[180px]">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>

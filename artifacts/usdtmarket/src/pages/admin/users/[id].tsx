@@ -1,4 +1,5 @@
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useParams, Link } from "wouter";
 import { useGetAdminUser, useAdminSuspendUser, useAdminAdjustWallet } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -40,7 +41,7 @@ export default function AdminUserDetail() {
         setSuspendReason("");
         refetch();
       },
-      onError: (err) => toast.error(err.error || "Failed to update status")
+      onError: (err) => toast.error(getApiErrorMessage(err, "Failed to update status"))
     });
   };
 
@@ -60,7 +61,7 @@ export default function AdminUserDetail() {
         setAdjustReason("");
         refetch();
       },
-      onError: (err) => toast.error(err.error || "Failed to adjust wallet")
+      onError: (err) => toast.error(getApiErrorMessage(err, "Failed to adjust wallet"))
     });
   };
 

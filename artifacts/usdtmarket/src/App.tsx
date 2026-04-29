@@ -19,6 +19,9 @@ import WalletDashboard from "@/pages/wallet/index";
 import WalletDeposit from "@/pages/wallet/deposit";
 import Profile from "@/pages/profile/index";
 import Referrals from "@/pages/referrals/index";
+import TermsPage from "@/pages/legal/terms";
+import PrivacyPage from "@/pages/legal/privacy";
+import ContactPage from "@/pages/legal/contact";
 
 // Admin pages
 import AdminOverview from "@/pages/admin/index";
@@ -41,6 +44,9 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/terms" component={TermsPage} />
+      <Route path="/privacy" component={PrivacyPage} />
+      <Route path="/contact" component={ContactPage} />
 
       {/* User Routes */}
       <Route path="/dashboard"><ProtectedRoute><Dashboard /></ProtectedRoute></Route>

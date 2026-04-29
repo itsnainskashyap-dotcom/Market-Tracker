@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { SafeSvg } from "@/components/safe-svg";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { UserLayout } from "@/components/layout/UserLayout";
 import { useListActiveNetworks, useCreateWalletDeposit } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -38,7 +40,7 @@ export default function WalletDeposit() {
         setLocation("/wallet");
       },
       onError: (err) => {
-        toast.error(err.error || "Failed to submit deposit");
+        toast.error(getApiErrorMessage(err, "Failed to submit deposit"));
       }
     });
   };
@@ -82,7 +84,7 @@ export default function WalletDeposit() {
                   >
                     <CardContent className="p-4 flex items-center gap-4">
                       {net.networkSvgIcon ? (
-                        <div dangerouslySetInnerHTML={{ __html: net.networkSvgIcon }} className="w-8 h-8" />
+                        <SafeSvg svg={net.networkSvgIcon} className="w-8 h-8" />
                       ) : (
                         <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">{net.chainKey}</div>
                       )}
