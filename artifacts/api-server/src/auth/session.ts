@@ -12,6 +12,11 @@ export function buildSessionMiddleware(): RequestHandler {
     createTableIfMissing: false,
   });
 
+  // Cross-origin cookie delivery requires SameSite=None + Secure. We force Secure
+  // whenever sameSite=none so browsers actually attach the cookie.
+  const sameSite = env.cookieSameSite;
+  const secure = env.isProd || sameSite === "none";
+
   return session({
     store,
     name: "usdtmarket.sid",
@@ -21,8 +26,8 @@ export function buildSessionMiddleware(): RequestHandler {
     rolling: true,
     cookie: {
       httpOnly: true,
-      sameSite: "lax",
-      secure: env.isProd,
+      sameSite,
+      secure,
       maxAge: 1000 * 60 * 60 * 24 * 7,
     },
   });
@@ -30,6 +35,7 @@ export function buildSessionMiddleware(): RequestHandler {
 
 declare module "express-session" {
   interface SessionData {
+    userId?: number;
     pendingReferralCode?: string;
     returnTo?: string;
   }

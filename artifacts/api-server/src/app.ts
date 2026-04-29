@@ -6,15 +6,13 @@ import express, {
 } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import passport from "passport";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { buildSessionMiddleware } from "./auth/session";
-import { configurePassport } from "./auth/passport";
+import { buildOriginGuard } from "./auth/csrf";
+import { buildAllowedOrigins, env } from "./lib/env";
 import { HttpError } from "./lib/errors";
-
-configurePassport();
 
 const app: Express = express();
 app.set("trust proxy", 1);
@@ -36,18 +34,35 @@ app.use(
     },
   }),
 );
+
+const allowedOrigins = buildAllowedOrigins();
+const allowedOriginSet = new Set(allowedOrigins);
+logger.info(
+  { allowedOrigins, isProd: env.isProd },
+  "CORS allowed origins configured",
+);
+
 app.use(
   cors({
-    origin: true,
     credentials: true,
+    origin(origin, cb) {
+      // Same-origin / non-browser requests (no Origin header) are allowed.
+      if (!origin) return cb(null, true);
+      const normalized = origin.replace(/\/+$/, "");
+      if (allowedOriginSet.has(normalized)) return cb(null, true);
+      // Silently reject: do not set Access-Control-Allow-Origin so the browser
+      // refuses the response, but still return a normal status from the route.
+      logger.warn({ origin }, "CORS: blocked origin");
+      return cb(null, false);
+    },
   }),
 );
+
 app.use(cookieParser());
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(buildSessionMiddleware());
-app.use(passport.initialize());
-app.use(passport.session());
+app.use("/api", buildOriginGuard());
 
 app.use("/api", router);
 
@@ -60,11 +75,22 @@ app.use("/api", (_req, res) => {
 app.use(
   (err: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof HttpError) {
-      req.log.warn({ err: { message: err.message, code: err.code } }, "Request error");
+      req.log.warn(
+        { err: { message: err.message, code: err.code } },
+        "Request error",
+      );
       return res.status(err.status).json({
         error: err.message,
         code: err.code,
         details: err.details,
+      });
+    }
+    const e = err as { httpStatus?: number; code?: string; message?: string };
+    if (typeof e?.httpStatus === "number") {
+      req.log.warn({ err: { message: e.message, code: e.code } }, "Request error");
+      return res.status(e.httpStatus).json({
+        error: e.message ?? "Request failed",
+        code: e.code,
       });
     }
     req.log.error({ err }, "Unhandled error");

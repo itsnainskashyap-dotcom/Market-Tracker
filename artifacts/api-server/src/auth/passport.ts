@@ -1,5 +1,3 @@
-import passport from "passport";
-import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import {
   db,
   usersTable,
@@ -7,10 +5,10 @@ import {
   walletsTable,
   referralRelationsTable,
 } from "@workspace/db";
-import { and, eq, isNull } from "drizzle-orm";
-import { env, googleCallbackUrl, isAdminEmail, oauthConfigured } from "../lib/env";
+import { eq } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { isAdminEmail } from "../lib/env";
 import { generateUniqueReferralCode } from "../lib/referral-codes";
-import { logger } from "../lib/logger";
 
 export interface SessionUser {
   id: number;
@@ -18,53 +16,34 @@ export interface SessionUser {
   name: string;
 }
 
-passport.serializeUser((user, done) => {
-  const sessionUser = user as SessionUser;
-  done(null, sessionUser.id);
-});
+const BCRYPT_ROUNDS = 12;
 
-passport.deserializeUser(async (id: unknown, done) => {
-  try {
-    const userId =
-      typeof id === "number" ? id : Number.parseInt(String(id), 10);
-    if (!Number.isFinite(userId)) return done(null, false);
-    const rows = await db
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .limit(1);
-    if (rows.length === 0) return done(null, false);
-    const u = rows[0];
-    const sessionUser: SessionUser = {
-      id: u.id,
-      email: u.email,
-      name: u.name,
-    };
-    done(null, sessionUser);
-  } catch (err) {
-    done(err as Error);
-  }
-});
-
-export interface UpsertUserOptions {
-  googleId?: string | null;
-  email: string;
-  name: string;
-  avatarUrl?: string | null;
-  pendingReferralCode?: string | null;
-  sourceIp?: string | null;
-  userAgent?: string | null;
+export async function hashPassword(plain: string): Promise<string> {
+  return bcrypt.hash(plain, BCRYPT_ROUNDS);
 }
 
-async function ensureProfile(userId: number) {
+export async function verifyPassword(
+  plain: string,
+  hash: string | null | undefined,
+): Promise<boolean> {
+  if (!hash) return false;
+  try {
+    return await bcrypt.compare(plain, hash);
+  } catch {
+    return false;
+  }
+}
+
+async function ensureProfile(userId: number): Promise<string> {
   const existing = await db
-    .select({ id: userProfilesTable.id })
+    .select({ id: userProfilesTable.id, code: userProfilesTable.referralCode })
     .from(userProfilesTable)
     .where(eq(userProfilesTable.userId, userId))
     .limit(1);
-  if (existing.length > 0) return;
+  if (existing.length > 0) return existing[0].code;
   const referralCode = await generateUniqueReferralCode();
   await db.insert(userProfilesTable).values({ userId, referralCode });
+  return referralCode;
 }
 
 async function ensureWallet(userId: number) {
@@ -93,9 +72,7 @@ async function attachReferral(
     .limit(1);
   if (existing.length > 0) return;
   const referrer = await db
-    .select({
-      id: userProfilesTable.userId,
-    })
+    .select({ id: userProfilesTable.userId })
     .from(userProfilesTable)
     .where(eq(userProfilesTable.referralCode, code))
     .limit(1);
@@ -109,156 +86,128 @@ async function attachReferral(
   });
 }
 
-export async function upsertGoogleUser(
-  options: UpsertUserOptions,
-): Promise<SessionUser> {
-  const email = options.email.trim().toLowerCase();
-  const isAdmin = isAdminEmail(email);
+export interface RegisterOptions {
+  email: string;
+  password: string;
+  name: string;
+  pendingReferralCode?: string | null;
+  sourceIp?: string | null;
+  userAgent?: string | null;
+}
 
-  // Try google_id match first, then email
-  let userRow:
-    | {
-        id: number;
-        email: string;
-        name: string;
-        isAdmin: boolean;
-      }
-    | null = null;
-  if (options.googleId) {
-    const byGoogle = await db
-      .select({
-        id: usersTable.id,
-        email: usersTable.email,
-        name: usersTable.name,
-        isAdmin: usersTable.isAdmin,
-      })
-      .from(usersTable)
-      .where(eq(usersTable.googleId, options.googleId))
-      .limit(1);
-    if (byGoogle.length > 0) {
-      userRow = byGoogle[0];
-    }
+export interface RegisterResult {
+  sessionUser: SessionUser;
+  isNew: boolean;
+  isAdmin: boolean;
+  referralCode: string;
+}
+
+export async function registerUserWithPassword(
+  options: RegisterOptions,
+): Promise<RegisterResult> {
+  const email = options.email.trim().toLowerCase();
+  const name = options.name.trim();
+  const isAdmin = isAdminEmail(email);
+  const passwordHash = await hashPassword(options.password);
+
+  // Insert-first, race-safe: rely on the unique index on users.email.
+  // onConflictDoNothing returns 0 rows when the email is already taken,
+  // which deterministically maps to a 409 below — no read-then-write race window.
+  const inserted = await db
+    .insert(usersTable)
+    .values({
+      email,
+      name,
+      passwordHash,
+      isAdmin,
+    })
+    .onConflictDoNothing({ target: usersTable.email })
+    .returning({
+      id: usersTable.id,
+      email: usersTable.email,
+      name: usersTable.name,
+    });
+
+  if (inserted.length > 0) {
+    const u = inserted[0];
+    const referralCode = await ensureProfile(u.id);
+    await ensureWallet(u.id);
+    await attachReferral(
+      u.id,
+      options.pendingReferralCode,
+      options.sourceIp,
+      options.userAgent,
+    );
+    return {
+      sessionUser: { id: u.id, email: u.email, name: u.name },
+      isNew: true,
+      isAdmin,
+      referralCode,
+    };
   }
-  if (!userRow) {
-    const byEmail = await db
-      .select({
-        id: usersTable.id,
-        email: usersTable.email,
-        name: usersTable.name,
-        isAdmin: usersTable.isAdmin,
-      })
-      .from(usersTable)
-      .where(eq(usersTable.email, email))
-      .limit(1);
-    if (byEmail.length > 0) {
-      userRow = byEmail[0];
-      if (options.googleId) {
-        await db
-          .update(usersTable)
-          .set({
-            googleId: options.googleId,
-            avatarUrl: options.avatarUrl ?? null,
-            isAdmin,
-            updatedAt: new Date(),
-          })
-          .where(eq(usersTable.id, userRow.id));
-      }
-    }
+
+  // Conflict path: email already taken. We deliberately do NOT allow claiming an
+  // existing record (even one without a password) without an email-verification
+  // challenge — otherwise any attacker who knows a legacy email could take over
+  // the account by re-registering.
+  throw Object.assign(
+    new Error("An account with this email already exists"),
+    { httpStatus: 409, code: "EMAIL_TAKEN" },
+  );
+}
+
+export interface LoginOptions {
+  email: string;
+  password: string;
+}
+
+export interface LoginResult {
+  sessionUser: SessionUser;
+  isAdmin: boolean;
+}
+
+export async function loginUserWithPassword(
+  options: LoginOptions,
+): Promise<LoginResult | null> {
+  const email = options.email.trim().toLowerCase();
+  const rows = await db
+    .select({
+      id: usersTable.id,
+      email: usersTable.email,
+      name: usersTable.name,
+      passwordHash: usersTable.passwordHash,
+      isSuspended: usersTable.isSuspended,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+  if (rows.length === 0) return null;
+  const u = rows[0];
+  const ok = await verifyPassword(options.password, u.passwordHash);
+  if (!ok) return null;
+  if (u.isSuspended) {
+    throw Object.assign(new Error("Your account has been suspended"), {
+      httpStatus: 403,
+      code: "ACCOUNT_SUSPENDED",
+    });
   }
-  if (!userRow) {
-    const inserted = await db
-      .insert(usersTable)
-      .values({
-        googleId: options.googleId ?? null,
-        email,
-        name: options.name,
-        avatarUrl: options.avatarUrl ?? null,
-        isAdmin,
-      })
-      .returning({
-        id: usersTable.id,
-        email: usersTable.email,
-        name: usersTable.name,
-        isAdmin: usersTable.isAdmin,
-      });
-    userRow = inserted[0];
-  } else if (userRow.isAdmin !== isAdmin) {
+  // Promote to admin if email is in ADMIN_EMAILS list (idempotent)
+  const shouldBeAdmin = isAdminEmail(email);
+  if (shouldBeAdmin) {
     await db
       .update(usersTable)
-      .set({ isAdmin, updatedAt: new Date() })
-      .where(eq(usersTable.id, userRow.id));
+      .set({ isAdmin: true, updatedAt: new Date() })
+      .where(eq(usersTable.id, u.id));
   }
-
-  await ensureProfile(userRow.id);
-  await ensureWallet(userRow.id);
-  await attachReferral(
-    userRow.id,
-    options.pendingReferralCode,
-    options.sourceIp,
-    options.userAgent,
-  );
-
+  await ensureProfile(u.id);
+  await ensureWallet(u.id);
   return {
-    id: userRow.id,
-    email: userRow.email,
-    name: userRow.name,
+    sessionUser: { id: u.id, email: u.email, name: u.name },
+    isAdmin: shouldBeAdmin,
   };
 }
 
+/** Compatibility no-op kept so existing import sites compile during migration. */
 export function configurePassport(): void {
-  if (!oauthConfigured) {
-    logger.warn(
-      "Google OAuth credentials not configured — Google login disabled",
-    );
-    return;
-  }
-  passport.use(
-    new GoogleStrategy(
-      {
-        clientID: env.googleClientId,
-        clientSecret: env.googleClientSecret,
-        callbackURL: googleCallbackUrl(),
-        passReqToCallback: true,
-      },
-      async (req, _accessToken, _refreshToken, profile, done) => {
-        try {
-          const email = profile.emails?.[0]?.value;
-          if (!email) {
-            return done(new Error("Google account has no email address"));
-          }
-          const sessionReq = req as unknown as {
-            session?: { pendingReferralCode?: string };
-            ip?: string;
-            headers?: Record<string, string | string[] | undefined>;
-          };
-          const pendingReferralCode =
-            sessionReq.session?.pendingReferralCode ?? null;
-          const userAgent = sessionReq.headers?.["user-agent"];
-          const ip =
-            (sessionReq.headers?.["x-forwarded-for"] as string | undefined)
-              ?.split(",")[0]
-              ?.trim() ?? sessionReq.ip ?? null;
-          const sessionUser = await upsertGoogleUser({
-            googleId: profile.id,
-            email,
-            name: profile.displayName ?? email,
-            avatarUrl: profile.photos?.[0]?.value ?? null,
-            pendingReferralCode,
-            sourceIp: ip,
-            userAgent: typeof userAgent === "string" ? userAgent : null,
-          });
-          if (sessionReq.session) {
-            delete sessionReq.session.pendingReferralCode;
-          }
-          done(null, sessionUser);
-        } catch (err) {
-          logger.error({ err }, "Google OAuth callback failed");
-          done(err as Error);
-        }
-      },
-    ),
-  );
+  /* email + password auth uses session middleware directly; nothing to set up. */
 }
-
-// Helper: silence unused-import warnings for some lint configs.
-export const _unused = { and, isNull };

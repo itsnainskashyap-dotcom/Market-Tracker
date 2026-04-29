@@ -5,7 +5,6 @@ import type { SessionUser } from "./passport";
 import { Forbidden, Unauthorized } from "../lib/errors";
 
 export interface AuthedRequest extends Request {
-  user: SessionUser;
   authedUser: {
     id: number;
     email: string;
@@ -15,14 +14,20 @@ export interface AuthedRequest extends Request {
   };
 }
 
+export function getSessionUserId(req: Request): number | null {
+  const sid = req.session?.userId;
+  if (typeof sid === "number" && Number.isFinite(sid)) return sid;
+  return null;
+}
+
 export const requireAuth: RequestHandler = async (
   req: Request,
   _res: Response,
   next: NextFunction,
 ) => {
   try {
-    const sessionUser = (req as unknown as { user?: SessionUser }).user;
-    if (!sessionUser) {
+    const userId = getSessionUserId(req);
+    if (!userId) {
       throw new Unauthorized();
     }
     const rows = await db
@@ -34,7 +39,7 @@ export const requireAuth: RequestHandler = async (
         isSuspended: usersTable.isSuspended,
       })
       .from(usersTable)
-      .where(eq(usersTable.id, sessionUser.id))
+      .where(eq(usersTable.id, userId))
       .limit(1);
     if (rows.length === 0) {
       throw new Unauthorized();
@@ -63,3 +68,5 @@ export const requireAdmin: RequestHandler = (
   }
   next();
 };
+
+export type { SessionUser };

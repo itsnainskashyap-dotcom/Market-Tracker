@@ -14,6 +14,7 @@ export const usersTable = pgTable(
     id: serial("id").primaryKey(),
     googleId: text("google_id"),
     email: text("email").notNull(),
+    passwordHash: text("password_hash"),
     name: text("name").notNull(),
     avatarUrl: text("avatar_url"),
     isAdmin: boolean("is_admin").notNull().default(false),

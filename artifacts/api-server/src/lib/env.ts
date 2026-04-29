@@ -6,6 +6,14 @@ function parseAdminEmails(raw: string | undefined): string[] {
     .filter((s) => s.length > 0);
 }
 
+function parseAllowedOrigins(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().replace(/\/+$/, ""))
+    .filter((s) => s.length > 0);
+}
+
 function deriveAppUrl(): string {
   const explicit = process.env["APP_URL"]?.trim();
   if (explicit) return explicit.replace(/\/+$/, "");
@@ -16,15 +24,37 @@ function deriveAppUrl(): string {
   return "http://localhost";
 }
 
+function resolveSessionSecret(isProd: boolean): string {
+  const raw = process.env["SESSION_SECRET"]?.trim() ?? "";
+  if (raw.length >= 32) return raw;
+  if (isProd) {
+    // Fail fast in production if the session secret is missing or too weak.
+    throw new Error(
+      "SESSION_SECRET must be set in production to a value of at least 32 characters",
+    );
+  }
+  if (raw.length > 0) return raw;
+  // Stable dev-only fallback so restarts don't invalidate sessions during local development.
+  return "dev-insecure-session-secret-do-not-use-in-prod";
+}
+
+function resolveCookieSameSite(): "lax" | "strict" | "none" {
+  const raw = process.env["SESSION_COOKIE_SAMESITE"]?.trim().toLowerCase();
+  if (raw === "lax" || raw === "strict" || raw === "none") return raw;
+  return "lax";
+}
+
+const isProd = process.env["NODE_ENV"] === "production";
+
 export const env = {
   nodeEnv: process.env["NODE_ENV"] ?? "development",
-  isProd: process.env["NODE_ENV"] === "production",
+  isProd,
   port: process.env["PORT"] ?? "8080",
   databaseUrl: process.env["DATABASE_URL"] ?? "",
-  sessionSecret: process.env["SESSION_SECRET"] ?? "dev-insecure-session-secret",
+  sessionSecret: resolveSessionSecret(isProd),
+  cookieSameSite: resolveCookieSameSite(),
   appUrl: deriveAppUrl(),
-  googleClientId: process.env["GOOGLE_CLIENT_ID"]?.trim() ?? "",
-  googleClientSecret: process.env["GOOGLE_CLIENT_SECRET"]?.trim() ?? "",
+  allowedOrigins: parseAllowedOrigins(process.env["ALLOWED_ORIGINS"]),
   adminEmails: parseAdminEmails(process.env["ADMIN_EMAILS"]),
   trongridApiKey: process.env["TRONGRID_API_KEY"]?.trim() ?? "",
   etherscanApiKey: process.env["ETHERSCAN_API_KEY"]?.trim() ?? "",
@@ -32,17 +62,26 @@ export const env = {
   polygonscanApiKey: process.env["POLYGONSCAN_API_KEY"]?.trim() ?? "",
 };
 
-export const oauthConfigured = Boolean(
-  env.googleClientId && env.googleClientSecret,
-);
-
-export const allowDevLogin = !env.isProd;
-
 export function isAdminEmail(email: string | undefined | null): boolean {
   if (!email) return false;
   return env.adminEmails.includes(email.toLowerCase());
 }
 
-export function googleCallbackUrl(): string {
-  return `${env.appUrl}/api/auth/google/callback`;
+/**
+ * Build the list of origins allowed to use credentialed requests against this API.
+ * - Explicit ALLOWED_ORIGINS env value always wins.
+ * - In dev we also auto-allow the Replit dev domain and common localhost ports.
+ */
+export function buildAllowedOrigins(): string[] {
+  const set = new Set<string>(env.allowedOrigins);
+  if (env.appUrl && env.appUrl !== "http://localhost") set.add(env.appUrl);
+  const replitDomain = process.env["REPLIT_DEV_DOMAIN"]?.trim();
+  if (replitDomain) set.add(`https://${replitDomain.replace(/\/+$/, "")}`);
+  if (!env.isProd) {
+    set.add("http://localhost:5173");
+    set.add("http://localhost:3000");
+    set.add("http://localhost:8080");
+    set.add("http://127.0.0.1:5173");
+  }
+  return Array.from(set);
 }
