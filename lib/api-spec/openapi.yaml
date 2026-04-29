@@ -3,20 +3,31 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: USDTMarket API
 servers:
   - url: /api
     description: Base API path
+
 tags:
   - name: health
-    description: Health operations
+  - name: auth
+  - name: dashboard
+  - name: funds
+  - name: networks
+  - name: orders
+  - name: wallet
+  - name: referrals
+  - name: profile
+  - name: notifications
+  - name: settings
+  - name: admin
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +35,1993 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ----- Auth -----
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get the current authenticated user
+      responses:
+        "200":
+          description: Current user info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out the current user
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/dev-login:
+    post:
+      operationId: devLogin
+      tags: [auth]
+      summary: Development-only login (bypasses Google OAuth)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DevLoginRequest"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+
+  # ----- Dashboard summary -----
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary for current user
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  # ----- Funds -----
+  /funds:
+    get:
+      operationId: listActiveFunds
+      tags: [funds]
+      summary: List active funds available for selling
+      responses:
+        "200":
+          description: List of active funds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Fund"
+
+  # ----- Networks -----
+  /networks:
+    get:
+      operationId: listActiveNetworks
+      tags: [networks]
+      summary: List active blockchain networks
+      responses:
+        "200":
+          description: List of active networks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BlockchainNetwork"
+
+  # ----- Orders -----
+  /orders:
+    get:
+      operationId: listMyOrders
+      tags: [orders]
+      summary: List current user orders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SellOrder"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create a new sell order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "200":
+          description: Created order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellOrder"
+
+  /orders/{orderId}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order details
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellOrder"
+
+  /orders/{orderId}/select-network:
+    post:
+      operationId: selectOrderNetwork
+      tags: [orders]
+      summary: Select a network for an order (sets deposit address)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectNetworkRequest"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellOrder"
+
+  /orders/{orderId}/submit-tx:
+    post:
+      operationId: submitOrderTransaction
+      tags: [orders]
+      summary: Submit transaction hash for an order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitTxRequest"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellOrder"
+
+  /orders/{orderId}/recheck:
+    post:
+      operationId: recheckOrderTransaction
+      tags: [orders]
+      summary: Manually re-check the blockchain transaction
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellOrder"
+
+  /orders/{orderId}/cancel:
+    post:
+      operationId: cancelOrder
+      tags: [orders]
+      summary: Cancel a pending order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Cancelled order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellOrder"
+
+  # ----- Wallet -----
+  /wallet:
+    get:
+      operationId: getWallet
+      tags: [wallet]
+      summary: Get wallet balance for current user
+      responses:
+        "200":
+          description: Wallet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallet/transactions:
+    get:
+      operationId: listWalletTransactions
+      tags: [wallet]
+      summary: List wallet transactions for current user
+      responses:
+        "200":
+          description: List of wallet transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalletTransaction"
+
+  /wallet/deposits:
+    post:
+      operationId: createWalletDeposit
+      tags: [wallet]
+      summary: Submit a wallet deposit transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWalletDepositRequest"
+      responses:
+        "200":
+          description: Wallet transaction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletTransaction"
+
+  /wallet/deposits/{walletTxId}/recheck:
+    post:
+      operationId: recheckWalletDeposit
+      tags: [wallet]
+      summary: Manually re-check a wallet deposit transaction
+      parameters:
+        - name: walletTxId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated wallet transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletTransaction"
+
+  # ----- Referrals -----
+  /referrals/summary:
+    get:
+      operationId: getReferralSummary
+      tags: [referrals]
+      summary: Get referral summary for current user
+      responses:
+        "200":
+          description: Referral summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralSummary"
+
+  /referrals/users:
+    get:
+      operationId: listMyReferredUsers
+      tags: [referrals]
+      summary: List users referred by current user (all 3 levels)
+      responses:
+        "200":
+          description: List of referred users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferredUserRow"
+
+  /referrals/commissions:
+    get:
+      operationId: listMyReferralCommissions
+      tags: [referrals]
+      summary: List referral commissions earned by current user
+      responses:
+        "200":
+          description: List of commissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferralCommission"
+
+  # ----- Profile -----
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get profile for current user
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    patch:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update profile preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+
+  /profile/payout-methods:
+    get:
+      operationId: listPayoutMethods
+      tags: [profile]
+      summary: List payout methods for current user
+      responses:
+        "200":
+          description: List of payout methods (masked)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PayoutMethod"
+    post:
+      operationId: createPayoutMethod
+      tags: [profile]
+      summary: Add a payout method
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePayoutMethodRequest"
+      responses:
+        "200":
+          description: Created payout method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutMethod"
+
+  /profile/payout-methods/{payoutMethodId}:
+    delete:
+      operationId: deletePayoutMethod
+      tags: [profile]
+      summary: Delete a payout method
+      parameters:
+        - name: payoutMethodId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /profile/payout-methods/{payoutMethodId}/default:
+    post:
+      operationId: setDefaultPayoutMethod
+      tags: [profile]
+      summary: Mark a payout method as default
+      parameters:
+        - name: payoutMethodId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated payout method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutMethod"
+
+  # ----- Notifications -----
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List notifications for current user
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /notifications/mark-read:
+    post:
+      operationId: markNotificationsRead
+      tags: [notifications]
+      summary: Mark notifications as read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkNotificationsReadRequest"
+      responses:
+        "200":
+          description: Updated count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ----- Public platform settings -----
+  /settings/public:
+    get:
+      operationId: getPublicSettings
+      tags: [settings]
+      summary: Get publicly visible platform settings
+      responses:
+        "200":
+          description: Public platform settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPlatformSettings"
+
+  # ----- Admin -----
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: Admin overview stats
+      responses:
+        "200":
+          description: Admin overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+
+  /admin/orders:
+    get:
+      operationId: listAdminOrders
+      tags: [admin]
+      summary: List all orders (admin)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: networkId
+          in: query
+          schema:
+            type: integer
+        - name: fundId
+          in: query
+          schema:
+            type: integer
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminOrder"
+
+  /admin/orders/{orderId}:
+    get:
+      operationId: getAdminOrder
+      tags: [admin]
+      summary: Get order details (admin)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Admin order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrder"
+
+  /admin/orders/{orderId}/recheck:
+    post:
+      operationId: adminRecheckOrder
+      tags: [admin]
+      summary: Re-check the blockchain transaction (admin)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrder"
+
+  /admin/orders/{orderId}/mark-processing:
+    post:
+      operationId: adminMarkProcessing
+      tags: [admin]
+      summary: Mark order as payment processing
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminNoteRequest"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrder"
+
+  /admin/orders/{orderId}/approve:
+    post:
+      operationId: adminApproveOrder
+      tags: [admin]
+      summary: Approve order payment
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveOrderRequest"
+      responses:
+        "200":
+          description: Approved order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrder"
+
+  /admin/orders/{orderId}/reject:
+    post:
+      operationId: adminRejectOrder
+      tags: [admin]
+      summary: Reject an order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectOrderRequest"
+      responses:
+        "200":
+          description: Rejected order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrder"
+
+  /admin/orders/{orderId}/note:
+    post:
+      operationId: adminAddOrderNote
+      tags: [admin]
+      summary: Add an admin note to an order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminNoteRequest"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrder"
+
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List users (admin)
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{userId}:
+    get:
+      operationId: getAdminUser
+      tags: [admin]
+      summary: Get a user with related data (admin)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Admin user detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserDetail"
+
+  /admin/users/{userId}/suspend:
+    post:
+      operationId: adminSuspendUser
+      tags: [admin]
+      summary: Suspend or unsuspend a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendUserRequest"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{userId}/wallet-adjust:
+    post:
+      operationId: adminAdjustWallet
+      tags: [admin]
+      summary: Manually adjust a user wallet balance with audit log
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletAdjustRequest"
+      responses:
+        "200":
+          description: Updated wallet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /admin/funds:
+    get:
+      operationId: listAdminFunds
+      tags: [admin]
+      summary: List all funds (admin)
+      responses:
+        "200":
+          description: Funds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Fund"
+    post:
+      operationId: createFund
+      tags: [admin]
+      summary: Create a fund (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertFundRequest"
+      responses:
+        "200":
+          description: Created fund
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fund"
+
+  /admin/funds/{fundId}:
+    patch:
+      operationId: updateFund
+      tags: [admin]
+      summary: Update a fund (admin)
+      parameters:
+        - name: fundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertFundRequest"
+      responses:
+        "200":
+          description: Updated fund
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fund"
+    delete:
+      operationId: deleteFund
+      tags: [admin]
+      summary: Delete a fund (admin)
+      parameters:
+        - name: fundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/networks:
+    get:
+      operationId: listAdminNetworks
+      tags: [admin]
+      summary: List all networks (admin)
+      responses:
+        "200":
+          description: Networks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BlockchainNetwork"
+    post:
+      operationId: createNetwork
+      tags: [admin]
+      summary: Create a network (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertNetworkRequest"
+      responses:
+        "200":
+          description: Created network
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockchainNetwork"
+
+  /admin/networks/{networkId}:
+    patch:
+      operationId: updateNetwork
+      tags: [admin]
+      summary: Update a network (admin)
+      parameters:
+        - name: networkId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertNetworkRequest"
+      responses:
+        "200":
+          description: Updated network
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockchainNetwork"
+    delete:
+      operationId: deleteNetwork
+      tags: [admin]
+      summary: Delete a network (admin)
+      parameters:
+        - name: networkId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/referrals/tree:
+    get:
+      operationId: getAdminReferralTree
+      tags: [admin]
+      summary: Get referral tree summary (admin)
+      responses:
+        "200":
+          description: Referral tree summary
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminReferralRow"
+
+  /admin/settings:
+    get:
+      operationId: getAdminSettings
+      tags: [admin]
+      summary: Get all platform settings (admin)
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlatformSettings"
+    patch:
+      operationId: updateAdminSettings
+      tags: [admin]
+      summary: Update platform settings (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminSettingsRequest"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlatformSettings"
+
+  /admin/audit-logs:
+    get:
+      operationId: listAdminAuditLogs
+      tags: [admin]
+      summary: List recent admin audit logs
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminActionLog"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        count:
+          type: integer
+
+    DevLoginRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+        name:
+          type: string
+
+    OrderStatus:
+      type: string
+      enum:
+        - DRAFT
+        - PENDING_PAYMENT
+        - TX_SUBMITTED
+        - BLOCKCHAIN_CHECKING
+        - BLOCKCHAIN_CONFIRMED
+        - PAYMENT_PROCESSING
+        - PAYMENT_APPROVED
+        - REJECTED
+        - CANCELLED
+        - EXPIRED
+        - FAILED_VERIFICATION
+
+    OrderSource:
+      type: string
+      enum: [EXTERNAL_DEPOSIT, INTERNAL_WALLET]
+
+    ChainKey:
+      type: string
+      enum: [TRC20, ERC20, BEP20, POLYGON, ARBITRUM, OPTIMISM]
+
+    PayoutMethodType:
+      type: string
+      enum: [BANK, UPI]
+
+    NotificationType:
+      type: string
+      enum:
+        - ORDER_PLACED
+        - TX_SUBMITTED
+        - BLOCKCHAIN_CONFIRMED
+        - PAYMENT_APPROVED
+        - ORDER_REJECTED
+        - WALLET_DEPOSIT_CONFIRMED
+        - REFERRAL_COMMISSION_CREDITED
+        - GENERAL
+
+    WalletTxType:
+      type: string
+      enum:
+        - DEPOSIT_PENDING
+        - DEPOSIT_CONFIRMED
+        - SELL_LOCK
+        - SELL_DEBIT
+        - SELL_RELEASE
+        - REFERRAL_COMMISSION
+        - ADMIN_ADJUSTMENT
+
+    WalletTxStatus:
+      type: string
+      enum: [PENDING, CONFIRMED, REJECTED, CANCELLED]
+
+    KycStatus:
+      type: string
+      enum: [NOT_REQUIRED, PENDING, VERIFIED, REJECTED]
+
+    ReferralCommissionStatus:
+      type: string
+      enum: [PENDING, CREDITED, CANCELLED]
+
+    CurrentUserResponse:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated:
+          type: boolean
+        user:
+          $ref: "#/components/schemas/CurrentUser"
+        loginUrl:
+          type: string
+          description: Where to start the OAuth flow if not authenticated
+        oauthConfigured:
+          type: boolean
+          description: Whether Google OAuth is configured on the server
+
+    CurrentUser:
+      type: object
+      required: [id, email, name, isAdmin, referralCode]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        avatarUrl:
+          type: string
+          nullable: true
+        isAdmin:
+          type: boolean
+        isSuspended:
+          type: boolean
+        referralCode:
+          type: string
+        kycStatus:
+          $ref: "#/components/schemas/KycStatus"
+
+    DashboardSummary:
+      type: object
+      required:
+        - walletAvailableUsdt
+        - walletLockedUsdt
+        - walletReferralUsdt
+        - estimatedInr
+        - pendingOrderCount
+        - referralEarningUsdt
+        - recentTransactions
+      properties:
+        walletAvailableUsdt:
+          type: string
+        walletLockedUsdt:
+          type: string
+        walletPendingUsdt:
+          type: string
+        walletReferralUsdt:
+          type: string
+        estimatedInr:
+          type: string
+        pendingOrderCount:
+          type: integer
+        referralEarningUsdt:
+          type: string
+        recentTransactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentTransaction"
+
+    RecentTransaction:
+      type: object
+      required: [id, kind, label, amount, status, createdAt]
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+          enum: [order, wallet]
+        label:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    Fund:
+      type: object
+      required:
+        - id
+        - fundName
+        - displayName
+        - exchangeRateInrPerUsdt
+        - minSellUsdt
+        - maxSellUsdt
+        - feePercentage
+        - isActive
+        - priority
+      properties:
+        id:
+          type: integer
+        fundName:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: string
+          nullable: true
+        fundSvgIcon:
+          type: string
+          nullable: true
+        exchangeRateInrPerUsdt:
+          type: string
+        minSellUsdt:
+          type: string
+        maxSellUsdt:
+          type: string
+        feePercentage:
+          type: string
+        isActive:
+          type: boolean
+        priority:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    UpsertFundRequest:
+      type: object
+      required:
+        - fundName
+        - displayName
+        - exchangeRateInrPerUsdt
+      properties:
+        fundName:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: string
+          nullable: true
+        fundSvgIcon:
+          type: string
+          nullable: true
+        exchangeRateInrPerUsdt:
+          type: number
+        minSellUsdt:
+          type: number
+        maxSellUsdt:
+          type: number
+        feePercentage:
+          type: number
+        isActive:
+          type: boolean
+        priority:
+          type: integer
+
+    BlockchainNetwork:
+      type: object
+      required:
+        - id
+        - chainName
+        - chainKey
+        - tokenSymbol
+        - tokenContractAddress
+        - depositAddress
+        - requiredConfirmations
+        - isActive
+        - explorerUrlPattern
+      properties:
+        id:
+          type: integer
+        chainName:
+          type: string
+        chainKey:
+          $ref: "#/components/schemas/ChainKey"
+        tokenSymbol:
+          type: string
+        tokenContractAddress:
+          type: string
+        depositAddress:
+          type: string
+        requiredConfirmations:
+          type: integer
+        minDeposit:
+          type: string
+        networkFeeNote:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        explorerUrlPattern:
+          type: string
+        networkSvgIcon:
+          type: string
+          nullable: true
+        priority:
+          type: integer
+
+    UpsertNetworkRequest:
+      type: object
+      required:
+        - chainName
+        - chainKey
+        - tokenContractAddress
+        - depositAddress
+        - explorerUrlPattern
+      properties:
+        chainName:
+          type: string
+        chainKey:
+          $ref: "#/components/schemas/ChainKey"
+        tokenSymbol:
+          type: string
+        tokenContractAddress:
+          type: string
+        depositAddress:
+          type: string
+        requiredConfirmations:
+          type: integer
+        minDeposit:
+          type: number
+        networkFeeNote:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        explorerUrlPattern:
+          type: string
+        networkSvgIcon:
+          type: string
+          nullable: true
+        priority:
+          type: integer
+
+    SellOrder:
+      type: object
+      required:
+        - id
+        - orderNumber
+        - userId
+        - fundId
+        - sellAmountUsdt
+        - exchangeRate
+        - grossInr
+        - feeAmountInr
+        - finalPayoutInr
+        - source
+        - status
+        - confirmations
+        - createdAt
+      properties:
+        id:
+          type: integer
+        orderNumber:
+          type: string
+        userId:
+          type: integer
+        fundId:
+          type: integer
+        fundName:
+          type: string
+        networkId:
+          type: integer
+          nullable: true
+        networkChainKey:
+          type: string
+          nullable: true
+        networkChainName:
+          type: string
+          nullable: true
+        sellAmountUsdt:
+          type: string
+        exchangeRate:
+          type: string
+        grossInr:
+          type: string
+        feeAmountInr:
+          type: string
+        finalPayoutInr:
+          type: string
+        source:
+          $ref: "#/components/schemas/OrderSource"
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        depositAddress:
+          type: string
+          nullable: true
+        transactionHash:
+          type: string
+          nullable: true
+        confirmations:
+          type: integer
+        adminNote:
+          type: string
+          nullable: true
+        userNote:
+          type: string
+          nullable: true
+        payoutReference:
+          type: string
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
+        explorerTxUrl:
+          type: string
+          nullable: true
+        payoutDetailsSnapshot:
+          nullable: true
+        blockchainConfirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        adminApprovedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminOrder:
+      allOf:
+        - $ref: "#/components/schemas/SellOrder"
+        - type: object
+          properties:
+            user:
+              $ref: "#/components/schemas/CurrentUser"
+            referralCommissions:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReferralCommission"
+
+    CreateOrderRequest:
+      type: object
+      required: [fundId, sellAmountUsdt, source]
+      properties:
+        fundId:
+          type: integer
+        sellAmountUsdt:
+          type: number
+        source:
+          $ref: "#/components/schemas/OrderSource"
+        payoutMethodId:
+          type: integer
+          nullable: true
+        userNote:
+          type: string
+
+    SelectNetworkRequest:
+      type: object
+      required: [networkId]
+      properties:
+        networkId:
+          type: integer
+
+    SubmitTxRequest:
+      type: object
+      required: [transactionHash]
+      properties:
+        transactionHash:
+          type: string
+
+    AdminNoteRequest:
+      type: object
+      properties:
+        adminNote:
+          type: string
+
+    ApproveOrderRequest:
+      type: object
+      properties:
+        payoutReference:
+          type: string
+        adminNote:
+          type: string
+
+    RejectOrderRequest:
+      type: object
+      required: [rejectionReason]
+      properties:
+        rejectionReason:
+          type: string
+        adminNote:
+          type: string
+
+    Wallet:
+      type: object
+      required:
+        - id
+        - userId
+        - availableUsdt
+        - lockedUsdt
+        - pendingUsdt
+        - referralEarnedUsdt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        availableUsdt:
+          type: string
+        lockedUsdt:
+          type: string
+        pendingUsdt:
+          type: string
+        referralEarnedUsdt:
+          type: string
+
+    WalletTransaction:
+      type: object
+      required: [id, userId, type, status, amountUsdt, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          $ref: "#/components/schemas/WalletTxType"
+        status:
+          $ref: "#/components/schemas/WalletTxStatus"
+        amountUsdt:
+          type: string
+        balanceAfterAvailable:
+          type: string
+          nullable: true
+        relatedOrderId:
+          type: integer
+          nullable: true
+        relatedOrderNumber:
+          type: string
+          nullable: true
+        txHash:
+          type: string
+          nullable: true
+        networkChainKey:
+          type: string
+          nullable: true
+        explorerTxUrl:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateWalletDepositRequest:
+      type: object
+      required: [networkId, transactionHash, amountUsdt]
+      properties:
+        networkId:
+          type: integer
+        transactionHash:
+          type: string
+        amountUsdt:
+          type: number
+
+    ReferralSummary:
+      type: object
+      required:
+        - referralCode
+        - referralLink
+        - level1Count
+        - level2Count
+        - level3Count
+        - totalReferredSoldUsdt
+        - totalCommissionUsdt
+        - pendingCommissionUsdt
+        - creditedCommissionUsdt
+      properties:
+        referralCode:
+          type: string
+        referralLink:
+          type: string
+        level1Count:
+          type: integer
+        level2Count:
+          type: integer
+        level3Count:
+          type: integer
+        totalReferredSoldUsdt:
+          type: string
+        totalCommissionUsdt:
+          type: string
+        pendingCommissionUsdt:
+          type: string
+        creditedCommissionUsdt:
+          type: string
+        levelPercents:
+          type: object
+          properties:
+            level1:
+              type: string
+            level2:
+              type: string
+            level3:
+              type: string
+
+    ReferredUserRow:
+      type: object
+      required: [userId, maskedEmail, level, joinedAt]
+      properties:
+        userId:
+          type: integer
+        maskedEmail:
+          type: string
+        name:
+          type: string
+        level:
+          type: integer
+        joinedAt:
+          type: string
+          format: date-time
+        totalSoldUsdt:
+          type: string
+        commissionGeneratedUsdt:
+          type: string
+
+    ReferralCommission:
+      type: object
+      required:
+        - id
+        - beneficiaryUserId
+        - sourceUserId
+        - sourceOrderId
+        - level
+        - commissionPercent
+        - sourceSoldUsdt
+        - commissionUsdt
+        - status
+        - createdAt
+      properties:
+        id:
+          type: integer
+        beneficiaryUserId:
+          type: integer
+        sourceUserId:
+          type: integer
+        sourceUserMaskedEmail:
+          type: string
+        sourceOrderId:
+          type: integer
+        sourceOrderNumber:
+          type: string
+        level:
+          type: integer
+        commissionPercent:
+          type: string
+        sourceSoldUsdt:
+          type: string
+        commissionUsdt:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReferralCommissionStatus"
+        createdAt:
+          type: string
+          format: date-time
+        creditedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Profile:
+      type: object
+      required: [user, referralCode, notifyOrderUpdates, notifyReferralEarnings]
+      properties:
+        user:
+          $ref: "#/components/schemas/CurrentUser"
+        referralCode:
+          type: string
+        notifyOrderUpdates:
+          type: boolean
+        notifyReferralEarnings:
+          type: boolean
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        notifyOrderUpdates:
+          type: boolean
+        notifyReferralEarnings:
+          type: boolean
+
+    PayoutMethod:
+      type: object
+      required: [id, type, label, accountHolderName, isDefault]
+      properties:
+        id:
+          type: integer
+        type:
+          $ref: "#/components/schemas/PayoutMethodType"
+        label:
+          type: string
+        accountHolderName:
+          type: string
+        accountNumberMasked:
+          type: string
+          nullable: true
+        ifsc:
+          type: string
+          nullable: true
+        bankName:
+          type: string
+          nullable: true
+        upiIdMasked:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    CreatePayoutMethodRequest:
+      type: object
+      required: [type, label, accountHolderName]
+      properties:
+        type:
+          $ref: "#/components/schemas/PayoutMethodType"
+        label:
+          type: string
+        accountHolderName:
+          type: string
+        accountNumber:
+          type: string
+        ifsc:
+          type: string
+        bankName:
+          type: string
+        upiId:
+          type: string
+        phone:
+          type: string
+        notes:
+          type: string
+        isDefault:
+          type: boolean
+
+    Notification:
+      type: object
+      required: [id, type, title, message, isRead, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        title:
+          type: string
+        message:
+          type: string
+        relatedOrderId:
+          type: integer
+          nullable: true
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    MarkNotificationsReadRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+        all:
+          type: boolean
+
+    PublicPlatformSettings:
+      type: object
+      required: [platformName]
+      properties:
+        platformName:
+          type: string
+        supportContact:
+          type: string
+          nullable: true
+        legalDisclaimer:
+          type: string
+          nullable: true
+        maintenanceMode:
+          type: boolean
+
+    AdminOverview:
+      type: object
+      required:
+        - totalUsers
+        - totalUsdtSold
+        - totalInrPaid
+        - pendingPayoutAmountInr
+        - pendingBlockchainConfirmations
+        - todaysOrderCount
+        - referralCommissionsCreditedUsdt
+      properties:
+        totalUsers:
+          type: integer
+        totalUsdtSold:
+          type: string
+        totalInrPaid:
+          type: string
+        pendingPayoutAmountInr:
+          type: string
+        pendingBlockchainConfirmations:
+          type: integer
+        todaysOrderCount:
+          type: integer
+        referralCommissionsCreditedUsdt:
+          type: string
+        mostUsedFundName:
+          type: string
+          nullable: true
+        mostUsedNetworkChainKey:
+          type: string
+          nullable: true
+
+    AdminUser:
+      type: object
+      required: [id, email, name, isAdmin, isSuspended, kycStatus, createdAt]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        isAdmin:
+          type: boolean
+        isSuspended:
+          type: boolean
+        kycStatus:
+          $ref: "#/components/schemas/KycStatus"
+        referralCode:
+          type: string
+        availableUsdt:
+          type: string
+        lockedUsdt:
+          type: string
+        totalOrders:
+          type: integer
+        totalSoldUsdt:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminUserDetail:
+      type: object
+      required: [user, wallet, orders, walletTransactions, commissions]
+      properties:
+        user:
+          $ref: "#/components/schemas/AdminUser"
+        wallet:
+          $ref: "#/components/schemas/Wallet"
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/SellOrder"
+        walletTransactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WalletTransaction"
+        commissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferralCommission"
+
+    SuspendUserRequest:
+      type: object
+      required: [suspended]
+      properties:
+        suspended:
+          type: boolean
+        adminNote:
+          type: string
+
+    WalletAdjustRequest:
+      type: object
+      required: [amountUsdt, reason]
+      properties:
+        amountUsdt:
+          type: number
+          description: Positive to credit, negative to debit
+        reason:
+          type: string
+
+    AdminReferralRow:
+      type: object
+      required: [userId, email, level1Count, level2Count, level3Count, totalCommissionUsdt]
+      properties:
+        userId:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        referralCode:
+          type: string
+        level1Count:
+          type: integer
+        level2Count:
+          type: integer
+        level3Count:
+          type: integer
+        totalCommissionUsdt:
+          type: string
+
+    AdminPlatformSettings:
+      type: object
+      required:
+        - platformName
+        - maintenanceMode
+        - referralLevel1Percent
+        - referralLevel2Percent
+        - referralLevel3Percent
+        - orderExpiryMinutes
+        - blockchainAmountTolerancePercent
+        - minWalletDepositUsdt
+        - maxWalletDepositUsdt
+        - mockBlockchainVerification
+      properties:
+        platformName:
+          type: string
+        maintenanceMode:
+          type: boolean
+        referralLevel1Percent:
+          type: number
+        referralLevel2Percent:
+          type: number
+        referralLevel3Percent:
+          type: number
+        orderExpiryMinutes:
+          type: integer
+        blockchainAmountTolerancePercent:
+          type: number
+        minWalletDepositUsdt:
+          type: number
+        maxWalletDepositUsdt:
+          type: number
+        supportContact:
+          type: string
+        legalDisclaimer:
+          type: string
+        mockBlockchainVerification:
+          type: boolean
+
+    UpdateAdminSettingsRequest:
+      type: object
+      properties:
+        platformName:
+          type: string
+        maintenanceMode:
+          type: boolean
+        referralLevel1Percent:
+          type: number
+        referralLevel2Percent:
+          type: number
+        referralLevel3Percent:
+          type: number
+        orderExpiryMinutes:
+          type: integer
+        blockchainAmountTolerancePercent:
+          type: number
+        minWalletDepositUsdt:
+          type: number
+        maxWalletDepositUsdt:
+          type: number
+        supportContact:
+          type: string
+        legalDisclaimer:
+          type: string
+        mockBlockchainVerification:
+          type: boolean
+
+    AdminActionLog:
+      type: object
+      required: [id, adminId, action, targetType, createdAt]
+      properties:
+        id:
+          type: integer
+        adminId:
+          type: integer
+        adminEmail:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+          nullable: true
+        details:
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
