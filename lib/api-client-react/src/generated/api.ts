@@ -32,12 +32,13 @@ import type {
   CreateWalletDepositRequest,
   CurrentUserResponse,
   DashboardSummary,
-  DevLoginRequest,
+  ErrorResponse,
   Fund,
   HealthStatus,
   ListAdminOrdersParams,
   ListAdminUsersParams,
   ListMyOrdersParams,
+  LoginRequest,
   MarkNotificationsReadRequest,
   Notification,
   PayoutMethod,
@@ -46,6 +47,7 @@ import type {
   ReferralCommission,
   ReferralSummary,
   ReferredUserRow,
+  RegisterRequest,
   RejectOrderRequest,
   SelectNetworkRequest,
   SellOrder,
@@ -302,42 +304,42 @@ export const useLogout = <
 };
 
 /**
- * @summary Development-only login (bypasses Google OAuth)
+ * @summary Register a new account with email and password
  */
-export const getDevLoginUrl = () => {
-  return `/api/auth/dev-login`;
+export const getRegisterWithEmailUrl = () => {
+  return `/api/auth/register`;
 };
 
-export const devLogin = async (
-  devLoginRequest: DevLoginRequest,
+export const registerWithEmail = async (
+  registerRequest: RegisterRequest,
   options?: RequestInit,
 ): Promise<CurrentUserResponse> => {
-  return customFetch<CurrentUserResponse>(getDevLoginUrl(), {
+  return customFetch<CurrentUserResponse>(getRegisterWithEmailUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(devLoginRequest),
+    body: JSON.stringify(registerRequest),
   });
 };
 
-export const getDevLoginMutationOptions = <
-  TError = ErrorType<unknown>,
+export const getRegisterWithEmailMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof devLogin>>,
+    Awaited<ReturnType<typeof registerWithEmail>>,
     TError,
-    { data: BodyType<DevLoginRequest> },
+    { data: BodyType<RegisterRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof devLogin>>,
+  Awaited<ReturnType<typeof registerWithEmail>>,
   TError,
-  { data: BodyType<DevLoginRequest> },
+  { data: BodyType<RegisterRequest> },
   TContext
 > => {
-  const mutationKey = ["devLogin"];
+  const mutationKey = ["registerWithEmail"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -347,44 +349,130 @@ export const getDevLoginMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof devLogin>>,
-    { data: BodyType<DevLoginRequest> }
+    Awaited<ReturnType<typeof registerWithEmail>>,
+    { data: BodyType<RegisterRequest> }
   > = (props) => {
     const { data } = props ?? {};
 
-    return devLogin(data, requestOptions);
+    return registerWithEmail(data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type DevLoginMutationResult = NonNullable<
-  Awaited<ReturnType<typeof devLogin>>
+export type RegisterWithEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof registerWithEmail>>
 >;
-export type DevLoginMutationBody = BodyType<DevLoginRequest>;
-export type DevLoginMutationError = ErrorType<unknown>;
+export type RegisterWithEmailMutationBody = BodyType<RegisterRequest>;
+export type RegisterWithEmailMutationError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Development-only login (bypasses Google OAuth)
+ * @summary Register a new account with email and password
  */
-export const useDevLogin = <
-  TError = ErrorType<unknown>,
+export const useRegisterWithEmail = <
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof devLogin>>,
+    Awaited<ReturnType<typeof registerWithEmail>>,
     TError,
-    { data: BodyType<DevLoginRequest> },
+    { data: BodyType<RegisterRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof devLogin>>,
+  Awaited<ReturnType<typeof registerWithEmail>>,
   TError,
-  { data: BodyType<DevLoginRequest> },
+  { data: BodyType<RegisterRequest> },
   TContext
 > => {
-  return useMutation(getDevLoginMutationOptions(options));
+  return useMutation(getRegisterWithEmailMutationOptions(options));
+};
+
+/**
+ * @summary Sign in with email and password
+ */
+export const getLoginWithEmailUrl = () => {
+  return `/api/auth/login`;
+};
+
+export const loginWithEmail = async (
+  loginRequest: LoginRequest,
+  options?: RequestInit,
+): Promise<CurrentUserResponse> => {
+  return customFetch<CurrentUserResponse>(getLoginWithEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(loginRequest),
+  });
+};
+
+export const getLoginWithEmailMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof loginWithEmail>>,
+    TError,
+    { data: BodyType<LoginRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof loginWithEmail>>,
+  TError,
+  { data: BodyType<LoginRequest> },
+  TContext
+> => {
+  const mutationKey = ["loginWithEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof loginWithEmail>>,
+    { data: BodyType<LoginRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return loginWithEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginWithEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof loginWithEmail>>
+>;
+export type LoginWithEmailMutationBody = BodyType<LoginRequest>;
+export type LoginWithEmailMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Sign in with email and password
+ */
+export const useLoginWithEmail = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof loginWithEmail>>,
+    TError,
+    { data: BodyType<LoginRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof loginWithEmail>>,
+  TError,
+  { data: BodyType<LoginRequest> },
+  TContext
+> => {
+  return useMutation(getLoginWithEmailMutationOptions(options));
 };
 
 /**

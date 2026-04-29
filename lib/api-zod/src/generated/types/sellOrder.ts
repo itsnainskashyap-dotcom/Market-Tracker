@@ -5,6 +5,7 @@
  * USDTMarket API
  * OpenAPI spec version: 0.1.0
  */
+import type { MaskedPayoutDetails } from "./maskedPayoutDetails";
 import type { OrderSource } from "./orderSource";
 import type { OrderStatus } from "./orderStatus";
 
@@ -32,7 +33,8 @@ export interface SellOrder {
   payoutReference?: string | null;
   rejectionReason?: string | null;
   explorerTxUrl?: string | null;
-  payoutDetailsSnapshot?: unknown | null;
+  /** Masked payout details for the end user (only last 4 of account / partial UPI). Admin endpoints return full details. */
+  payoutDetailsSnapshot?: MaskedPayoutDetails | null;
   blockchainConfirmedAt?: Date | null;
   adminApprovedAt?: Date | null;
   createdAt: Date;

@@ -14,11 +14,6 @@ export interface SuccessResponse {
   count?: number;
 }
 
-export interface DevLoginRequest {
-  email: string;
-  name?: string;
-}
-
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
 export const OrderStatus = {
@@ -129,10 +124,28 @@ export interface CurrentUser {
 export interface CurrentUserResponse {
   authenticated: boolean;
   user?: CurrentUser;
-  /** Where to start the OAuth flow if not authenticated */
-  loginUrl?: string;
-  /** Whether Google OAuth is configured on the server */
-  oauthConfigured?: boolean;
+}
+
+export interface RegisterRequest {
+  email: string;
+  /**
+   * @minLength 8
+   * @maxLength 128
+   */
+  password: string;
+  /** @maxLength 100 */
+  name?: string;
+  referralCode?: string | null;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface ErrorResponse {
+  error: string;
+  code?: string;
 }
 
 export type RecentTransactionKind =
@@ -223,6 +236,15 @@ export interface UpsertNetworkRequest {
   priority?: number;
 }
 
+export interface MaskedPayoutDetails {
+  type?: string | null;
+  label?: string | null;
+  accountHolderName?: string | null;
+  accountNumberLast4?: string | null;
+  upiIdMasked?: string | null;
+  bankName?: string | null;
+}
+
 export interface SellOrder {
   id: number;
   orderNumber: string;
@@ -247,7 +269,8 @@ export interface SellOrder {
   payoutReference?: string | null;
   rejectionReason?: string | null;
   explorerTxUrl?: string | null;
-  payoutDetailsSnapshot?: unknown | null;
+  /** Masked payout details for the end user (only last 4 of account / partial UPI). Admin endpoints return full details. */
+  payoutDetailsSnapshot?: MaskedPayoutDetails | null;
   blockchainConfirmedAt?: string | null;
   adminApprovedAt?: string | null;
   createdAt: string;
@@ -272,6 +295,8 @@ export interface ReferralCommission {
 export type AdminOrder = SellOrder & {
   user?: CurrentUser;
   referralCommissions?: ReferralCommission[];
+  /** Full unmasked payout details for admin payout processing. */
+  payoutDetailsSnapshotRaw?: unknown | null;
 };
 
 export interface CreateOrderRequest {

@@ -63,24 +63,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
-  /auth/dev-login:
+  /auth/register:
     post:
-      operationId: devLogin
+      operationId: registerWithEmail
       tags: [auth]
-      summary: Development-only login (bypasses Google OAuth)
+      summary: Register a new account with email and password
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DevLoginRequest"
+              $ref: "#/components/schemas/RegisterRequest"
       responses:
         "200":
-          description: Logged in
+          description: Account created and signed in
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CurrentUserResponse"
+        "409":
+          description: Email already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: loginWithEmail
+      tags: [auth]
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+        "401":
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   # ----- Dashboard summary -----
   /dashboard/summary:
@@ -1047,15 +1078,6 @@ components:
         count:
           type: integer
 
-    DevLoginRequest:
-      type: object
-      required: [email]
-      properties:
-        email:
-          type: string
-        name:
-          type: string
-
     OrderStatus:
       type: string
       enum:
@@ -1126,12 +1148,43 @@ components:
           type: boolean
         user:
           $ref: "#/components/schemas/CurrentUser"
-        loginUrl:
+
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
           type: string
-          description: Where to start the OAuth flow if not authenticated
-        oauthConfigured:
-          type: boolean
-          description: Whether Google OAuth is configured on the server
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        name:
+          type: string
+          maxLength: 100
+        referralCode:
+          type: string
+          nullable: true
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
 
     CurrentUser:
       type: object
@@ -1429,7 +1482,10 @@ components:
           type: string
           nullable: true
         payoutDetailsSnapshot:
-          nullable: true
+          description: Masked payout details for the end user (only last 4 of account / partial UPI). Admin endpoints return full details.
+          oneOf:
+            - $ref: "#/components/schemas/MaskedPayoutDetails"
+            - type: "null"
         blockchainConfirmedAt:
           type: string
           format: date-time
@@ -1442,6 +1498,28 @@ components:
           type: string
           format: date-time
 
+    MaskedPayoutDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        accountHolderName:
+          type: string
+          nullable: true
+        accountNumberLast4:
+          type: string
+          nullable: true
+        upiIdMasked:
+          type: string
+          nullable: true
+        bankName:
+          type: string
+          nullable: true
+
     AdminOrder:
       allOf:
         - $ref: "#/components/schemas/SellOrder"
@@ -1453,6 +1531,9 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ReferralCommission"
+            payoutDetailsSnapshotRaw:
+              description: Full unmasked payout details for admin payout processing.
+              nullable: true
 
     CreateOrderRequest:
       type: object

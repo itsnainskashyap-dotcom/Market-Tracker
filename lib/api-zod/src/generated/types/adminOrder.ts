@@ -12,4 +12,6 @@ import type { SellOrder } from "./sellOrder";
 export type AdminOrder = SellOrder & {
   user?: CurrentUser;
   referralCommissions?: ReferralCommission[];
+  /** Full unmasked payout details for admin payout processing. */
+  payoutDetailsSnapshotRaw?: unknown | null;
 };

@@ -10,8 +10,4 @@ import type { CurrentUser } from "./currentUser";
 export interface CurrentUserResponse {
   authenticated: boolean;
   user?: CurrentUser;
-  /** Where to start the OAuth flow if not authenticated */
-  loginUrl?: string;
-  /** Whether Google OAuth is configured on the server */
-  oauthConfigured?: boolean;
 }

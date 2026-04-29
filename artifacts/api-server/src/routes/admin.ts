@@ -35,7 +35,7 @@ import {
   runOrderBlockchainCheck,
   buildExplorerUrl,
 } from "../services/orders";
-import { mapOrder } from "../lib/order-mapper";
+import { mapAdminOrder } from "../lib/order-mapper";
 import {
   getPlatformSettings,
   updatePlatformSettings,
@@ -200,7 +200,7 @@ router.get(
 
     return res.json(
       rows.map((r) => {
-        const base = mapOrder(
+        const base = mapAdminOrder(
           r.order,
           r.fund?.id ? r.fund : null,
           r.network?.id ? r.network : null,
@@ -263,7 +263,7 @@ router.get(
       .limit(1);
     if (rows.length === 0) throw new NotFound();
     const r = rows[0];
-    const base = mapOrder(
+    const base = mapAdminOrder(
       r.order,
       r.fund?.id ? r.fund : null,
       r.network?.id ? r.network : null,
@@ -545,7 +545,7 @@ router.get(
         referralEarnedUsdt: "0",
       },
       orders: orderRows.map((or) =>
-        mapOrder(or.order, or.fund?.id ? or.fund : null, or.network?.id ? or.network : null),
+        mapAdminOrder(or.order, or.fund?.id ? or.fund : null, or.network?.id ? or.network : null),
       ),
       walletTransactions: walletTxs.map((wt) => ({
         id: wt.tx.id,

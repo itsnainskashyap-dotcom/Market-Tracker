@@ -33,14 +33,6 @@ export const GetCurrentUserResponse = zod.object({
         .optional(),
     })
     .optional(),
-  loginUrl: zod
-    .string()
-    .optional()
-    .describe("Where to start the OAuth flow if not authenticated"),
-  oauthConfigured: zod
-    .boolean()
-    .optional()
-    .describe("Whether Google OAuth is configured on the server"),
 });
 
 /**
@@ -52,14 +44,24 @@ export const LogoutResponse = zod.object({
 });
 
 /**
- * @summary Development-only login (bypasses Google OAuth)
+ * @summary Register a new account with email and password
  */
-export const DevLoginBody = zod.object({
-  email: zod.string(),
-  name: zod.string().optional(),
+export const registerWithEmailBodyPasswordMin = 8;
+export const registerWithEmailBodyPasswordMax = 128;
+
+export const registerWithEmailBodyNameMax = 100;
+
+export const RegisterWithEmailBody = zod.object({
+  email: zod.string().email(),
+  password: zod
+    .string()
+    .min(registerWithEmailBodyPasswordMin)
+    .max(registerWithEmailBodyPasswordMax),
+  name: zod.string().max(registerWithEmailBodyNameMax).optional(),
+  referralCode: zod.string().nullish(),
 });
 
-export const DevLoginResponse = zod.object({
+export const RegisterWithEmailResponse = zod.object({
   authenticated: zod.boolean(),
   user: zod
     .object({
@@ -75,14 +77,32 @@ export const DevLoginResponse = zod.object({
         .optional(),
     })
     .optional(),
-  loginUrl: zod
-    .string()
-    .optional()
-    .describe("Where to start the OAuth flow if not authenticated"),
-  oauthConfigured: zod
-    .boolean()
-    .optional()
-    .describe("Whether Google OAuth is configured on the server"),
+});
+
+/**
+ * @summary Sign in with email and password
+ */
+export const LoginWithEmailBody = zod.object({
+  email: zod.string().email(),
+  password: zod.string(),
+});
+
+export const LoginWithEmailResponse = zod.object({
+  authenticated: zod.boolean(),
+  user: zod
+    .object({
+      id: zod.number(),
+      email: zod.string(),
+      name: zod.string(),
+      avatarUrl: zod.string().nullish(),
+      isAdmin: zod.boolean(),
+      isSuspended: zod.boolean().optional(),
+      referralCode: zod.string(),
+      kycStatus: zod
+        .enum(["NOT_REQUIRED", "PENDING", "VERIFIED", "REJECTED"])
+        .optional(),
+    })
+    .optional(),
 });
 
 /**
@@ -215,7 +235,22 @@ export const ListMyOrdersResponseItem = zod.object({
   payoutReference: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   explorerTxUrl: zod.string().nullish(),
-  payoutDetailsSnapshot: zod.unknown().nullish(),
+  payoutDetailsSnapshot: zod
+    .union([
+      zod.object({
+        type: zod.string().nullish(),
+        label: zod.string().nullish(),
+        accountHolderName: zod.string().nullish(),
+        accountNumberLast4: zod.string().nullish(),
+        upiIdMasked: zod.string().nullish(),
+        bankName: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .optional()
+    .describe(
+      "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+    ),
   blockchainConfirmedAt: zod.coerce.date().nullish(),
   adminApprovedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
@@ -269,7 +304,22 @@ export const CreateOrderResponse = zod.object({
   payoutReference: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   explorerTxUrl: zod.string().nullish(),
-  payoutDetailsSnapshot: zod.unknown().nullish(),
+  payoutDetailsSnapshot: zod
+    .union([
+      zod.object({
+        type: zod.string().nullish(),
+        label: zod.string().nullish(),
+        accountHolderName: zod.string().nullish(),
+        accountNumberLast4: zod.string().nullish(),
+        upiIdMasked: zod.string().nullish(),
+        bankName: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .optional()
+    .describe(
+      "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+    ),
   blockchainConfirmedAt: zod.coerce.date().nullish(),
   adminApprovedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
@@ -318,7 +368,22 @@ export const GetOrderResponse = zod.object({
   payoutReference: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   explorerTxUrl: zod.string().nullish(),
-  payoutDetailsSnapshot: zod.unknown().nullish(),
+  payoutDetailsSnapshot: zod
+    .union([
+      zod.object({
+        type: zod.string().nullish(),
+        label: zod.string().nullish(),
+        accountHolderName: zod.string().nullish(),
+        accountNumberLast4: zod.string().nullish(),
+        upiIdMasked: zod.string().nullish(),
+        bankName: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .optional()
+    .describe(
+      "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+    ),
   blockchainConfirmedAt: zod.coerce.date().nullish(),
   adminApprovedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
@@ -371,7 +436,22 @@ export const SelectOrderNetworkResponse = zod.object({
   payoutReference: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   explorerTxUrl: zod.string().nullish(),
-  payoutDetailsSnapshot: zod.unknown().nullish(),
+  payoutDetailsSnapshot: zod
+    .union([
+      zod.object({
+        type: zod.string().nullish(),
+        label: zod.string().nullish(),
+        accountHolderName: zod.string().nullish(),
+        accountNumberLast4: zod.string().nullish(),
+        upiIdMasked: zod.string().nullish(),
+        bankName: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .optional()
+    .describe(
+      "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+    ),
   blockchainConfirmedAt: zod.coerce.date().nullish(),
   adminApprovedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
@@ -424,7 +504,22 @@ export const SubmitOrderTransactionResponse = zod.object({
   payoutReference: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   explorerTxUrl: zod.string().nullish(),
-  payoutDetailsSnapshot: zod.unknown().nullish(),
+  payoutDetailsSnapshot: zod
+    .union([
+      zod.object({
+        type: zod.string().nullish(),
+        label: zod.string().nullish(),
+        accountHolderName: zod.string().nullish(),
+        accountNumberLast4: zod.string().nullish(),
+        upiIdMasked: zod.string().nullish(),
+        bankName: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .optional()
+    .describe(
+      "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+    ),
   blockchainConfirmedAt: zod.coerce.date().nullish(),
   adminApprovedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
@@ -473,7 +568,22 @@ export const RecheckOrderTransactionResponse = zod.object({
   payoutReference: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   explorerTxUrl: zod.string().nullish(),
-  payoutDetailsSnapshot: zod.unknown().nullish(),
+  payoutDetailsSnapshot: zod
+    .union([
+      zod.object({
+        type: zod.string().nullish(),
+        label: zod.string().nullish(),
+        accountHolderName: zod.string().nullish(),
+        accountNumberLast4: zod.string().nullish(),
+        upiIdMasked: zod.string().nullish(),
+        bankName: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .optional()
+    .describe(
+      "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+    ),
   blockchainConfirmedAt: zod.coerce.date().nullish(),
   adminApprovedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
@@ -522,7 +632,22 @@ export const CancelOrderResponse = zod.object({
   payoutReference: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   explorerTxUrl: zod.string().nullish(),
-  payoutDetailsSnapshot: zod.unknown().nullish(),
+  payoutDetailsSnapshot: zod
+    .union([
+      zod.object({
+        type: zod.string().nullish(),
+        label: zod.string().nullish(),
+        accountHolderName: zod.string().nullish(),
+        accountNumberLast4: zod.string().nullish(),
+        upiIdMasked: zod.string().nullish(),
+        bankName: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .optional()
+    .describe(
+      "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+    ),
   blockchainConfirmedAt: zod.coerce.date().nullish(),
   adminApprovedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
@@ -953,7 +1078,22 @@ export const ListAdminOrdersResponseItem = zod
     payoutReference: zod.string().nullish(),
     rejectionReason: zod.string().nullish(),
     explorerTxUrl: zod.string().nullish(),
-    payoutDetailsSnapshot: zod.unknown().nullish(),
+    payoutDetailsSnapshot: zod
+      .union([
+        zod.object({
+          type: zod.string().nullish(),
+          label: zod.string().nullish(),
+          accountHolderName: zod.string().nullish(),
+          accountNumberLast4: zod.string().nullish(),
+          upiIdMasked: zod.string().nullish(),
+          bankName: zod.string().nullish(),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+      ),
     blockchainConfirmedAt: zod.coerce.date().nullish(),
     adminApprovedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -993,6 +1133,10 @@ export const ListAdminOrdersResponseItem = zod
           }),
         )
         .optional(),
+      payoutDetailsSnapshotRaw: zod
+        .unknown()
+        .nullish()
+        .describe("Full unmasked payout details for admin payout processing."),
     }),
   );
 export const ListAdminOrdersResponse = zod.array(ListAdminOrdersResponseItem);
@@ -1041,7 +1185,22 @@ export const GetAdminOrderResponse = zod
     payoutReference: zod.string().nullish(),
     rejectionReason: zod.string().nullish(),
     explorerTxUrl: zod.string().nullish(),
-    payoutDetailsSnapshot: zod.unknown().nullish(),
+    payoutDetailsSnapshot: zod
+      .union([
+        zod.object({
+          type: zod.string().nullish(),
+          label: zod.string().nullish(),
+          accountHolderName: zod.string().nullish(),
+          accountNumberLast4: zod.string().nullish(),
+          upiIdMasked: zod.string().nullish(),
+          bankName: zod.string().nullish(),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+      ),
     blockchainConfirmedAt: zod.coerce.date().nullish(),
     adminApprovedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -1081,6 +1240,10 @@ export const GetAdminOrderResponse = zod
           }),
         )
         .optional(),
+      payoutDetailsSnapshotRaw: zod
+        .unknown()
+        .nullish()
+        .describe("Full unmasked payout details for admin payout processing."),
     }),
   );
 
@@ -1128,7 +1291,22 @@ export const AdminRecheckOrderResponse = zod
     payoutReference: zod.string().nullish(),
     rejectionReason: zod.string().nullish(),
     explorerTxUrl: zod.string().nullish(),
-    payoutDetailsSnapshot: zod.unknown().nullish(),
+    payoutDetailsSnapshot: zod
+      .union([
+        zod.object({
+          type: zod.string().nullish(),
+          label: zod.string().nullish(),
+          accountHolderName: zod.string().nullish(),
+          accountNumberLast4: zod.string().nullish(),
+          upiIdMasked: zod.string().nullish(),
+          bankName: zod.string().nullish(),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+      ),
     blockchainConfirmedAt: zod.coerce.date().nullish(),
     adminApprovedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -1168,6 +1346,10 @@ export const AdminRecheckOrderResponse = zod
           }),
         )
         .optional(),
+      payoutDetailsSnapshotRaw: zod
+        .unknown()
+        .nullish()
+        .describe("Full unmasked payout details for admin payout processing."),
     }),
   );
 
@@ -1219,7 +1401,22 @@ export const AdminMarkProcessingResponse = zod
     payoutReference: zod.string().nullish(),
     rejectionReason: zod.string().nullish(),
     explorerTxUrl: zod.string().nullish(),
-    payoutDetailsSnapshot: zod.unknown().nullish(),
+    payoutDetailsSnapshot: zod
+      .union([
+        zod.object({
+          type: zod.string().nullish(),
+          label: zod.string().nullish(),
+          accountHolderName: zod.string().nullish(),
+          accountNumberLast4: zod.string().nullish(),
+          upiIdMasked: zod.string().nullish(),
+          bankName: zod.string().nullish(),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+      ),
     blockchainConfirmedAt: zod.coerce.date().nullish(),
     adminApprovedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -1259,6 +1456,10 @@ export const AdminMarkProcessingResponse = zod
           }),
         )
         .optional(),
+      payoutDetailsSnapshotRaw: zod
+        .unknown()
+        .nullish()
+        .describe("Full unmasked payout details for admin payout processing."),
     }),
   );
 
@@ -1311,7 +1512,22 @@ export const AdminApproveOrderResponse = zod
     payoutReference: zod.string().nullish(),
     rejectionReason: zod.string().nullish(),
     explorerTxUrl: zod.string().nullish(),
-    payoutDetailsSnapshot: zod.unknown().nullish(),
+    payoutDetailsSnapshot: zod
+      .union([
+        zod.object({
+          type: zod.string().nullish(),
+          label: zod.string().nullish(),
+          accountHolderName: zod.string().nullish(),
+          accountNumberLast4: zod.string().nullish(),
+          upiIdMasked: zod.string().nullish(),
+          bankName: zod.string().nullish(),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+      ),
     blockchainConfirmedAt: zod.coerce.date().nullish(),
     adminApprovedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -1351,6 +1567,10 @@ export const AdminApproveOrderResponse = zod
           }),
         )
         .optional(),
+      payoutDetailsSnapshotRaw: zod
+        .unknown()
+        .nullish()
+        .describe("Full unmasked payout details for admin payout processing."),
     }),
   );
 
@@ -1403,7 +1623,22 @@ export const AdminRejectOrderResponse = zod
     payoutReference: zod.string().nullish(),
     rejectionReason: zod.string().nullish(),
     explorerTxUrl: zod.string().nullish(),
-    payoutDetailsSnapshot: zod.unknown().nullish(),
+    payoutDetailsSnapshot: zod
+      .union([
+        zod.object({
+          type: zod.string().nullish(),
+          label: zod.string().nullish(),
+          accountHolderName: zod.string().nullish(),
+          accountNumberLast4: zod.string().nullish(),
+          upiIdMasked: zod.string().nullish(),
+          bankName: zod.string().nullish(),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+      ),
     blockchainConfirmedAt: zod.coerce.date().nullish(),
     adminApprovedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -1443,6 +1678,10 @@ export const AdminRejectOrderResponse = zod
           }),
         )
         .optional(),
+      payoutDetailsSnapshotRaw: zod
+        .unknown()
+        .nullish()
+        .describe("Full unmasked payout details for admin payout processing."),
     }),
   );
 
@@ -1494,7 +1733,22 @@ export const AdminAddOrderNoteResponse = zod
     payoutReference: zod.string().nullish(),
     rejectionReason: zod.string().nullish(),
     explorerTxUrl: zod.string().nullish(),
-    payoutDetailsSnapshot: zod.unknown().nullish(),
+    payoutDetailsSnapshot: zod
+      .union([
+        zod.object({
+          type: zod.string().nullish(),
+          label: zod.string().nullish(),
+          accountHolderName: zod.string().nullish(),
+          accountNumberLast4: zod.string().nullish(),
+          upiIdMasked: zod.string().nullish(),
+          bankName: zod.string().nullish(),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+      ),
     blockchainConfirmedAt: zod.coerce.date().nullish(),
     adminApprovedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -1534,6 +1788,10 @@ export const AdminAddOrderNoteResponse = zod
           }),
         )
         .optional(),
+      payoutDetailsSnapshotRaw: zod
+        .unknown()
+        .nullish()
+        .describe("Full unmasked payout details for admin payout processing."),
     }),
   );
 
@@ -1627,7 +1885,22 @@ export const GetAdminUserResponse = zod.object({
       payoutReference: zod.string().nullish(),
       rejectionReason: zod.string().nullish(),
       explorerTxUrl: zod.string().nullish(),
-      payoutDetailsSnapshot: zod.unknown().nullish(),
+      payoutDetailsSnapshot: zod
+        .union([
+          zod.object({
+            type: zod.string().nullish(),
+            label: zod.string().nullish(),
+            accountHolderName: zod.string().nullish(),
+            accountNumberLast4: zod.string().nullish(),
+            upiIdMasked: zod.string().nullish(),
+            bankName: zod.string().nullish(),
+          }),
+          zod.null(),
+        ])
+        .optional()
+        .describe(
+          "Masked payout details for the end user (only last 4 of account \/ partial UPI). Admin endpoints return full details.",
+        ),
       blockchainConfirmedAt: zod.coerce.date().nullish(),
       adminApprovedAt: zod.coerce.date().nullish(),
       createdAt: zod.coerce.date(),

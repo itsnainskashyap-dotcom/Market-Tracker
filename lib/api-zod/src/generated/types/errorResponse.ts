@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface DevLoginRequest {
-  email: string;
-  name?: string;
+export interface ErrorResponse {
+  error: string;
+  code?: string;
 }
