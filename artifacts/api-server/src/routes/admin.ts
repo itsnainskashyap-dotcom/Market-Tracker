@@ -40,7 +40,7 @@ import {
   getPlatformSettings,
   updatePlatformSettings,
 } from "../lib/settings";
-import { decimalAdd, decimalGte, decimalSub } from "../lib/number";
+import { decimalAdd, decimalSub } from "../lib/number";
 
 const router: IRouter = Router();
 router.use(requireAuth, requireAdmin);
@@ -308,6 +308,10 @@ router.post(
     const adminId = (req as AuthedRequest).authedUser.id;
     const orderId = Number(req.params.orderId);
     const body = req.body as { adminNote?: string };
+    // Strict transition guard: only BLOCKCHAIN_CONFIRMED orders can move to
+    // PAYMENT_PROCESSING. Without this, a stale admin action could resurrect
+    // an already-approved/rejected/cancelled order and trigger duplicate
+    // downstream payout work.
     const updated = await db
       .update(sellOrdersTable)
       .set({
@@ -315,9 +319,25 @@ router.post(
         adminNote: body.adminNote ?? undefined,
         updatedAt: new Date(),
       })
-      .where(eq(sellOrdersTable.id, orderId))
+      .where(
+        and(
+          eq(sellOrdersTable.id, orderId),
+          eq(sellOrdersTable.status, "BLOCKCHAIN_CONFIRMED"),
+        ),
+      )
       .returning();
-    if (updated.length === 0) throw new NotFound();
+    if (updated.length === 0) {
+      // Differentiate "missing" from "wrong state" for the caller.
+      const exists = await db
+        .select({ id: sellOrdersTable.id })
+        .from(sellOrdersTable)
+        .where(eq(sellOrdersTable.id, orderId))
+        .limit(1);
+      if (exists.length === 0) throw new NotFound();
+      throw new BadRequest(
+        "Order must be in BLOCKCHAIN_CONFIRMED state to mark processing",
+      );
+    }
     await logAdminAction(adminId, "order.mark-processing", "order", orderId);
     return res.json(updated[0]);
   }),
@@ -619,66 +639,80 @@ router.post(
     if (!body.amountUsdt || body.amountUsdt === 0)
       throw new BadRequest("amountUsdt must be non-zero");
     if (!body.reason?.trim()) throw new BadRequest("reason is required");
-    const wallets = await db
-      .select()
-      .from(walletsTable)
-      .where(eq(walletsTable.userId, userId))
-      .limit(1);
-    let wallet = wallets[0];
-    if (!wallet) {
-      const inserted = await db
-        .insert(walletsTable)
-        .values({ userId })
-        .returning();
-      wallet = inserted[0];
-    }
+
     const amountStr = body.amountUsdt.toString();
-    let updatedWallet = wallet;
-    if (body.amountUsdt > 0) {
-      const newAvailable = decimalAdd(wallet.availableUsdt, amountStr);
-      const updated = await db
-        .update(walletsTable)
-        .set({ availableUsdt: newAvailable, updatedAt: new Date() })
-        .where(eq(walletsTable.id, wallet.id))
-        .returning();
-      updatedWallet = updated[0];
-      await db.insert(walletTransactionsTable).values({
-        userId,
-        walletId: wallet.id,
-        type: "ADMIN_ADJUSTMENT",
-        status: "CONFIRMED",
-        amountUsdt: amountStr,
-        balanceAfterAvailable: newAvailable,
-        note: body.reason.trim(),
-      });
-    } else {
-      const debit = (-body.amountUsdt).toString();
-      if (!decimalGte(wallet.availableUsdt, debit)) {
-        throw new BadRequest("Insufficient available balance for debit");
+    const isCredit = body.amountUsdt > 0;
+    const debitAmount = (-body.amountUsdt).toString();
+    const reason = body.reason.trim();
+
+    // Run the entire adjust as one transaction with a row lock on the wallet
+    // and a conditional WHERE on the debit path. Combined with the wallet
+    // CHECK (available_usdt >= 0) constraint, balances cannot go negative
+    // even under concurrent admin adjustments.
+    const updatedWallet = await db.transaction(async (tx) => {
+      const wallets = await tx
+        .select()
+        .from(walletsTable)
+        .where(eq(walletsTable.userId, userId))
+        .for("update")
+        .limit(1);
+      let wallet = wallets[0];
+      if (!wallet) {
+        const inserted = await tx
+          .insert(walletsTable)
+          .values({ userId })
+          .returning();
+        wallet = inserted[0];
       }
-      const newAvailable = decimalSub(wallet.availableUsdt, debit);
-      const updated = await db
-        .update(walletsTable)
-        .set({ availableUsdt: newAvailable, updatedAt: new Date() })
-        .where(eq(walletsTable.id, wallet.id))
-        .returning();
-      updatedWallet = updated[0];
-      await db.insert(walletTransactionsTable).values({
+
+      let updated;
+      if (isCredit) {
+        updated = await tx
+          .update(walletsTable)
+          .set({
+            availableUsdt: sql`${walletsTable.availableUsdt} + ${amountStr}::numeric`,
+            updatedAt: new Date(),
+          })
+          .where(eq(walletsTable.id, wallet.id))
+          .returning();
+      } else {
+        updated = await tx
+          .update(walletsTable)
+          .set({
+            availableUsdt: sql`${walletsTable.availableUsdt} - ${debitAmount}::numeric`,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(walletsTable.id, wallet.id),
+              sql`${walletsTable.availableUsdt} >= ${debitAmount}::numeric`,
+            ),
+          )
+          .returning();
+        if (updated.length === 0) {
+          throw new BadRequest("Insufficient available balance for debit");
+        }
+      }
+      const w = updated[0];
+
+      await tx.insert(walletTransactionsTable).values({
         userId,
-        walletId: wallet.id,
+        walletId: w.id,
         type: "ADMIN_ADJUSTMENT",
         status: "CONFIRMED",
         amountUsdt: amountStr,
-        balanceAfterAvailable: newAvailable,
-        note: body.reason.trim(),
+        balanceAfterAvailable: w.availableUsdt,
+        note: reason,
       });
-    }
-    await db.insert(notificationsTable).values({
-      userId,
-      type: "GENERAL",
-      title: "Wallet adjusted by admin",
-      message: `${body.amountUsdt > 0 ? "Credited" : "Debited"} ${Math.abs(body.amountUsdt)} USDT — ${body.reason}`,
+      await tx.insert(notificationsTable).values({
+        userId,
+        type: "GENERAL",
+        title: "Wallet adjusted by admin",
+        message: `${isCredit ? "Credited" : "Debited"} ${Math.abs(body.amountUsdt!)} USDT — ${reason}`,
+      });
+      return w;
     });
+
     await logAdminAction(adminId, "wallet.adjust", "user", userId, body);
     return res.json(updatedWallet);
   }),

@@ -9,7 +9,7 @@ import {
   payoutMethodsTable,
   notificationsTable,
 } from "@workspace/db";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/async-handler";
 import { requireAuth, type AuthedRequest } from "../auth/middleware";
@@ -176,37 +176,46 @@ router.post(
 
     let createdOrderId = 0;
     await db.transaction(async (tx) => {
-      // For internal wallet, lock the USDT now
+      // For internal wallet, lock the USDT now. We row-lock the wallet, then
+      // use a SQL expression update gated by `available_usdt >= sellAmount`
+      // so two concurrent order-create requests cannot both reserve more than
+      // the user actually has. Combined with the wallets_*_nonneg CHECK
+      // constraints, balances cannot go negative under any race.
       if (body.source === "INTERNAL_WALLET") {
         const walletRows = await tx
           .select()
           .from(walletsTable)
           .where(eq(walletsTable.userId, userId))
+          .for("update")
           .limit(1);
         if (walletRows.length === 0)
           throw new BadRequest("Wallet not initialized");
         const wallet = walletRows[0];
-        if (!decimalGte(wallet.availableUsdt, sellAmount)) {
-          throw new Conflict("Insufficient wallet balance");
-        }
-        const newAvailable = decimalSub(wallet.availableUsdt, sellAmount);
-        const newLocked = decimalAdd(wallet.lockedUsdt, sellAmount);
-        await tx
+        const updatedWallet = await tx
           .update(walletsTable)
           .set({
-            availableUsdt: newAvailable,
-            lockedUsdt: newLocked,
+            availableUsdt: sql`${walletsTable.availableUsdt} - ${sellAmount}::numeric`,
+            lockedUsdt: sql`${walletsTable.lockedUsdt} + ${sellAmount}::numeric`,
             updatedAt: new Date(),
           })
-          .where(eq(walletsTable.id, wallet.id));
+          .where(
+            and(
+              eq(walletsTable.id, wallet.id),
+              sql`${walletsTable.availableUsdt} >= ${sellAmount}::numeric`,
+            ),
+          )
+          .returning();
+        if (updatedWallet.length === 0) {
+          throw new Conflict("Insufficient wallet balance");
+        }
         await tx.insert(walletTransactionsTable).values({
           userId,
           walletId: wallet.id,
           type: "SELL_LOCK",
           status: "CONFIRMED",
           amountUsdt: `-${sellAmount}`,
-          balanceAfterAvailable: newAvailable,
-          balanceAfterLocked: newLocked,
+          balanceAfterAvailable: updatedWallet[0].availableUsdt,
+          balanceAfterLocked: updatedWallet[0].lockedUsdt,
           note: `Locked for sell order ${orderNumber}`,
         });
       }
@@ -374,13 +383,6 @@ router.post(
       throw new BadRequest("Transaction submission only applies to external deposits");
     }
     if (!r.order.networkId) throw new BadRequest("Select a network first");
-    if (
-      r.order.status === "PAYMENT_APPROVED" ||
-      r.order.status === "REJECTED" ||
-      r.order.status === "CANCELLED"
-    ) {
-      throw new Conflict("Order is closed");
-    }
     // Validate uniqueness via DB constraint; precheck for nicer error
     const existing = await db
       .select({ id: sellOrdersTable.id })
@@ -390,14 +392,33 @@ router.post(
     if (existing.length > 0 && existing[0].id !== orderId) {
       throw new Conflict("This transaction hash is already used by another order");
     }
-    await db
+    // Strict allowed-predecessor guard: only let the user attach a tx hash to
+    // orders that are still awaiting one. Without this, a user could
+    // overwrite a tx that's already in BLOCKCHAIN_CONFIRMED / PAYMENT_PROCESSING
+    // and regress the order state.
+    const updated = await db
       .update(sellOrdersTable)
       .set({
         transactionHash: txHash,
         status: "TX_SUBMITTED",
         updatedAt: new Date(),
       })
-      .where(eq(sellOrdersTable.id, orderId));
+      .where(
+        and(
+          eq(sellOrdersTable.id, orderId),
+          inArray(sellOrdersTable.status, [
+            "PENDING_PAYMENT",
+            "TX_SUBMITTED",
+            "FAILED_VERIFICATION",
+          ]),
+        ),
+      )
+      .returning({ id: sellOrdersTable.id });
+    if (updated.length === 0) {
+      throw new Conflict(
+        "Order is not awaiting a transaction submission in its current state",
+      );
+    }
     await db.insert(notificationsTable).values({
       userId,
       type: "TX_SUBMITTED",
@@ -467,45 +488,91 @@ router.post(
       );
     }
     await db.transaction(async (tx) => {
-      // Release locked USDT for internal wallet
-      if (r.order.source === "INTERNAL_WALLET") {
+      // Lock the order row + recheck status under the lock so two concurrent
+      // cancels (or a cancel racing with admin approve) can't both run.
+      const locked = await tx
+        .select()
+        .from(sellOrdersTable)
+        .where(
+          and(
+            eq(sellOrdersTable.id, orderId),
+            eq(sellOrdersTable.userId, userId),
+          ),
+        )
+        .for("update")
+        .limit(1);
+      if (locked.length === 0) throw new NotFound("Order not found");
+      const lockedOrder = locked[0];
+      if (
+        lockedOrder.status === "PAYMENT_APPROVED" ||
+        lockedOrder.status === "REJECTED" ||
+        lockedOrder.status === "CANCELLED"
+      ) {
+        throw new Conflict("Order is already closed");
+      }
+
+      // Release locked USDT for internal wallet — conditional WHERE prevents
+      // any chance of producing a negative locked balance.
+      if (lockedOrder.source === "INTERNAL_WALLET") {
         const wallets = await tx
           .select()
           .from(walletsTable)
           .where(eq(walletsTable.userId, userId))
+          .for("update")
           .limit(1);
         if (wallets.length > 0) {
           const w = wallets[0];
-          const newLocked = decimalSub(w.lockedUsdt, r.order.sellAmountUsdt);
-          const newAvailable = decimalAdd(
-            w.availableUsdt,
-            r.order.sellAmountUsdt,
-          );
-          await tx
+          const updatedWallet = await tx
             .update(walletsTable)
             .set({
-              lockedUsdt: newLocked,
-              availableUsdt: newAvailable,
+              lockedUsdt: sql`${walletsTable.lockedUsdt} - ${lockedOrder.sellAmountUsdt}::numeric`,
+              availableUsdt: sql`${walletsTable.availableUsdt} + ${lockedOrder.sellAmountUsdt}::numeric`,
               updatedAt: new Date(),
             })
-            .where(eq(walletsTable.id, w.id));
+            .where(
+              and(
+                eq(walletsTable.id, w.id),
+                sql`${walletsTable.lockedUsdt} >= ${lockedOrder.sellAmountUsdt}::numeric`,
+              ),
+            )
+            .returning();
+          if (updatedWallet.length === 0) {
+            throw new Conflict(
+              "Wallet locked balance changed; cannot cancel order",
+            );
+          }
           await tx.insert(walletTransactionsTable).values({
             userId,
             walletId: w.id,
             type: "SELL_RELEASE",
             status: "CONFIRMED",
-            amountUsdt: r.order.sellAmountUsdt,
-            balanceAfterAvailable: newAvailable,
-            balanceAfterLocked: newLocked,
-            relatedOrderId: r.order.id,
-            note: `Order ${r.order.orderNumber} cancelled — released lock`,
+            amountUsdt: lockedOrder.sellAmountUsdt,
+            balanceAfterAvailable: updatedWallet[0].availableUsdt,
+            balanceAfterLocked: updatedWallet[0].lockedUsdt,
+            relatedOrderId: lockedOrder.id,
+            note: `Order ${lockedOrder.orderNumber} cancelled — released lock`,
           });
         }
       }
-      await tx
+      const updated = await tx
         .update(sellOrdersTable)
         .set({ status: "CANCELLED", updatedAt: new Date() })
-        .where(eq(sellOrdersTable.id, orderId));
+        .where(
+          and(
+            eq(sellOrdersTable.id, orderId),
+            inArray(sellOrdersTable.status, [
+              "PENDING_PAYMENT",
+              "TX_SUBMITTED",
+              "FAILED_VERIFICATION",
+              "BLOCKCHAIN_CHECKING",
+              "BLOCKCHAIN_CONFIRMED",
+            ]),
+          ),
+        )
+        .returning({ id: sellOrdersTable.id });
+      if (updated.length === 0) {
+        throw new Conflict("Order status changed; please reload and retry");
+      }
     });
     const refreshed = await loadUserOrder(userId, orderId);
     return res.json(
