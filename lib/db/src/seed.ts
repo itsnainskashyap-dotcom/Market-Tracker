@@ -9,6 +9,24 @@ import {
   platformSettingsTable,
 } from "./index";
 import { eq } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
+
+const BCRYPT_ROUNDS = 12;
+
+function getOrGenerateAdminPassword(): { password: string; generated: boolean } {
+  const env = process.env.ADMIN_BOOTSTRAP_PASSWORD;
+  if (env && env.length >= 12) {
+    return { password: env, generated: false };
+  }
+  if (env && env.length < 12) {
+    throw new Error(
+      "ADMIN_BOOTSTRAP_PASSWORD is set but too short (must be >= 12 chars)",
+    );
+  }
+  const generated = randomBytes(18).toString("base64url");
+  return { password: generated, generated: true };
+}
 
 function parseAdminEmails(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -53,31 +71,69 @@ async function seedAdmins() {
       .where(eq(usersTable.email, email))
       .limit(1);
     if (existing.length > 0) {
-      // Ensure isAdmin true
-      if (!existing[0].isAdmin) {
+      const row = existing[0];
+      const updates: Record<string, unknown> = {};
+      if (!row.isAdmin) updates.isAdmin = true;
+      // Backfill a usable password hash for legacy admin rows that were
+      // seeded before email/password auth landed (otherwise login is
+      // impossible for the seeded admin).
+      let bootstrapPasswordToPrint: string | null = null;
+      if (!row.passwordHash) {
+        const { password, generated } = getOrGenerateAdminPassword();
+        updates.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+        if (generated) bootstrapPasswordToPrint = password;
+      }
+      if (Object.keys(updates).length > 0) {
+        updates.updatedAt = new Date();
         await db
           .update(usersTable)
-          .set({ isAdmin: true, updatedAt: new Date() })
-          .where(eq(usersTable.id, existing[0].id));
-        console.log(`[seed] Promoted ${email} to admin`);
+          .set(updates)
+          .where(eq(usersTable.id, row.id));
+        const parts: string[] = [];
+        if (updates.isAdmin) parts.push("promoted to admin");
+        if (updates.passwordHash) parts.push("password hash backfilled");
+        console.log(`[seed] ${email}: ${parts.join(", ")}`);
+        if (bootstrapPasswordToPrint) {
+          console.log(
+            `[seed] !! TEMP PASSWORD for ${email}: ${bootstrapPasswordToPrint}`,
+          );
+          console.log(
+            `[seed] !! Set ADMIN_BOOTSTRAP_PASSWORD to control this in future runs.`,
+          );
+        }
       } else {
         console.log(`[seed] Admin ${email} already exists`);
       }
       continue;
     }
+    const { password, generated } = getOrGenerateAdminPassword();
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const inserted = await db
       .insert(usersTable)
       .values({
         email,
         name: email.split("@")[0],
         isAdmin: true,
+        passwordHash,
       })
       .returning();
     const userId = inserted[0].id;
     const referralCode = await ensureUniqueReferralCode();
     await db.insert(userProfilesTable).values({ userId, referralCode });
     await db.insert(walletsTable).values({ userId });
-    console.log(`[seed] Created admin ${email} (referral code ${referralCode})`);
+    console.log(
+      `[seed] Created admin ${email} (referral code ${referralCode})`,
+    );
+    if (generated) {
+      console.log(`[seed] !! TEMP PASSWORD for ${email}: ${password}`);
+      console.log(
+        `[seed] !! Set ADMIN_BOOTSTRAP_PASSWORD to control this in future runs.`,
+      );
+    } else {
+      console.log(
+        `[seed] Admin password set from ADMIN_BOOTSTRAP_PASSWORD env var.`,
+      );
+    }
   }
 }
 
