@@ -8,11 +8,10 @@ import {
   type Wallet,
   type WalletTransaction,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { BadRequest, NotFound } from "../lib/errors";
 import { verifyTransaction } from "../blockchain";
 import { getPlatformSettings } from "../lib/settings";
-import { decimalAdd } from "../lib/number";
 
 export async function getOrCreateWallet(userId: number): Promise<Wallet> {
   const rows = await db
@@ -104,34 +103,65 @@ export async function runWalletDepositCheck(
   }
 
   let updatedTx: WalletTransaction = tx;
+  let alreadyConfirmed = false;
   await db.transaction(async (innerTx) => {
-    const wallets = await innerTx
-      .select()
-      .from(walletsTable)
-      .where(eq(walletsTable.id, tx.walletId))
-      .limit(1);
-    if (wallets.length === 0) throw new BadRequest("Wallet missing");
-    const wallet = wallets[0];
-    const newAvailable = decimalAdd(wallet.availableUsdt, tx.amountUsdt);
-    const newPending = decimalAdd(wallet.pendingUsdt, `-${tx.amountUsdt}`);
-    await innerTx
-      .update(walletsTable)
-      .set({
-        availableUsdt: newAvailable,
-        pendingUsdt: newPending,
-        updatedAt: new Date(),
-      })
-      .where(eq(walletsTable.id, wallet.id));
-    const updated = await innerTx
+    // 1) Idempotently flip the wallet_tx from PENDING -> CONFIRMED. If 0 rows
+    //    are returned, a concurrent verify already credited this deposit and
+    //    we must NOT touch the wallet again.
+    const flipped = await innerTx
       .update(walletTransactionsTable)
       .set({
         type: "DEPOSIT_CONFIRMED",
         status: "CONFIRMED",
-        balanceAfterAvailable: newAvailable,
+      })
+      .where(
+        and(
+          eq(walletTransactionsTable.id, tx.id),
+          eq(walletTransactionsTable.status, "PENDING"),
+        ),
+      )
+      .returning();
+    if (flipped.length === 0) {
+      const existing = await innerTx
+        .select()
+        .from(walletTransactionsTable)
+        .where(eq(walletTransactionsTable.id, tx.id))
+        .limit(1);
+      updatedTx = existing[0] ?? tx;
+      alreadyConfirmed = true;
+      return;
+    }
+    // 2) Row-lock the wallet, then move pending -> available with SQL
+    //    expressions in one atomic UPDATE. The non-negative CHECK constraint
+    //    on the wallets table provides a hard backstop against any negative
+    //    pending result.
+    const lockedRows = await innerTx.execute(
+      sql`SELECT id FROM ${walletsTable} WHERE id = ${tx.walletId} FOR UPDATE`,
+    );
+    if (lockedRows.rows.length === 0) throw new BadRequest("Wallet missing");
+    await innerTx
+      .update(walletsTable)
+      .set({
+        availableUsdt: sql`${walletsTable.availableUsdt} + ${tx.amountUsdt}::numeric`,
+        pendingUsdt: sql`${walletsTable.pendingUsdt} - ${tx.amountUsdt}::numeric`,
+        updatedAt: new Date(),
+      })
+      .where(eq(walletsTable.id, tx.walletId));
+    // 3) Stamp the post-credit available balance on the ledger row for the
+    //    user-visible "balance after" column.
+    const refreshedWallet = await innerTx
+      .select({ availableUsdt: walletsTable.availableUsdt })
+      .from(walletsTable)
+      .where(eq(walletsTable.id, tx.walletId))
+      .limit(1);
+    const stamped = await innerTx
+      .update(walletTransactionsTable)
+      .set({
+        balanceAfterAvailable: refreshedWallet[0].availableUsdt,
       })
       .where(eq(walletTransactionsTable.id, tx.id))
       .returning();
-    updatedTx = updated[0];
+    updatedTx = stamped[0];
     await innerTx.insert(notificationsTable).values({
       userId: tx.userId,
       type: "WALLET_DEPOSIT_CONFIRMED",
@@ -139,6 +169,13 @@ export async function runWalletDepositCheck(
       message: `Deposit of ${tx.amountUsdt} USDT credited to your wallet`,
     });
   });
+  if (alreadyConfirmed) {
+    return {
+      walletTx: updatedTx,
+      message: "Deposit already confirmed",
+      apiKeyMissing: result.apiKeyMissing,
+    };
+  }
 
   return {
     walletTx: updatedTx,

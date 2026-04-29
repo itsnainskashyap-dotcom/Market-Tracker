@@ -5,7 +5,7 @@ import {
   userProfilesTable,
   payoutMethodsTable,
 } from "@workspace/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { asyncHandler } from "../lib/async-handler";
 import { requireAuth, type AuthedRequest } from "../auth/middleware";
 import { BadRequest, Forbidden, NotFound } from "../lib/errors";
@@ -270,5 +270,4 @@ router.delete(
   }),
 );
 
-export const _sql = sql;
 export default router;

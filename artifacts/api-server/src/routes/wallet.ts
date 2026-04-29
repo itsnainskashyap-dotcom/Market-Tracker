@@ -6,13 +6,12 @@ import {
   walletsTable,
   sellOrdersTable,
 } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/async-handler";
 import { requireAuth, type AuthedRequest } from "../auth/middleware";
 import { BadRequest, Conflict, Forbidden, NotFound } from "../lib/errors";
 import { getOrCreateWallet, runWalletDepositCheck } from "../services/wallet";
-import { decimalAdd } from "../lib/number";
 import { getPlatformSettings } from "../lib/settings";
 import { buildExplorerUrl } from "../services/orders";
 
@@ -143,24 +142,40 @@ router.post(
 
     const wallet = await getOrCreateWallet(userId);
     const amountStr = body.amountUsdt.toString();
-    const newPending = decimalAdd(wallet.pendingUsdt, amountStr);
-    await db
-      .update(walletsTable)
-      .set({ pendingUsdt: newPending, updatedAt: new Date() })
-      .where(eq(walletsTable.id, wallet.id));
-    const inserted = await db
-      .insert(walletTransactionsTable)
-      .values({
-        userId,
-        walletId: wallet.id,
-        type: "DEPOSIT_PENDING",
-        status: "PENDING",
-        amountUsdt: amountStr,
-        txHash: body.transactionHash.trim(),
-        networkId: body.networkId,
-        note: `Deposit submitted on ${networkRows[0].chainKey}`,
-      })
-      .returning();
+    const txHashTrimmed = body.transactionHash.trim();
+    const networkIdNum = body.networkId;
+    // Atomic: row-lock the wallet, increment pending with a SQL expression,
+    // and insert the wallet_transactions row inside the same transaction. If
+    // the insert fails (e.g. tx_hash partial-unique-index race), the pending
+    // increment is rolled back automatically — no orphaned pending balance.
+    const inserted = await db.transaction(async (tx) => {
+      const lockedRows = await tx.execute(
+        sql`SELECT id FROM ${walletsTable} WHERE id = ${wallet.id} FOR UPDATE`,
+      );
+      if (lockedRows.rows.length === 0) {
+        throw new BadRequest("Wallet missing");
+      }
+      await tx
+        .update(walletsTable)
+        .set({
+          pendingUsdt: sql`${walletsTable.pendingUsdt} + ${amountStr}::numeric`,
+          updatedAt: new Date(),
+        })
+        .where(eq(walletsTable.id, wallet.id));
+      return tx
+        .insert(walletTransactionsTable)
+        .values({
+          userId,
+          walletId: wallet.id,
+          type: "DEPOSIT_PENDING",
+          status: "PENDING",
+          amountUsdt: amountStr,
+          txHash: txHashTrimmed,
+          networkId: networkIdNum,
+          note: `Deposit submitted on ${networkRows[0].chainKey}`,
+        })
+        .returning();
+    });
 
     // Try to verify immediately
     try {

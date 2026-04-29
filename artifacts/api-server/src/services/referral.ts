@@ -6,7 +6,7 @@ import {
   walletTransactionsTable,
   notificationsTable,
 } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { decimalMul } from "../lib/number";
 import { getPlatformSettings } from "../lib/settings";
 import { logger } from "../lib/logger";
@@ -165,4 +165,3 @@ export async function creditReferralCommissionsForOrder(
   }
 }
 
-export const _and = and;
