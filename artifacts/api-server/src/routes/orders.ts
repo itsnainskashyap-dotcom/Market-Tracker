@@ -22,6 +22,7 @@ import {
   isUniqueViolation,
 } from "../lib/errors";
 import { generateOrderNumber } from "../lib/order-numbers";
+import { canonicalizeTxHash } from "../lib/tx-hash";
 import {
   decimalAdd,
   decimalGt,
@@ -383,8 +384,9 @@ router.post(
     const userId = (req as AuthedRequest).authedUser.id;
     const orderId = Number(req.params.orderId);
     const body = req.body as { transactionHash?: string };
-    const txHash = body.transactionHash?.trim();
-    if (!txHash) throw new BadRequest("transactionHash is required");
+    const rawTxHash = body.transactionHash?.trim();
+    if (!rawTxHash) throw new BadRequest("transactionHash is required");
+    const txHash = canonicalizeTxHash(rawTxHash);
     const r = await loadUserOrder(userId, orderId);
     if (r.order.source !== "EXTERNAL_DEPOSIT") {
       throw new BadRequest("Transaction submission only applies to external deposits");

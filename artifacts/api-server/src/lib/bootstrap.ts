@@ -12,5 +12,20 @@ export async function bootstrapDb(): Promise<void> {
   await db.execute(
     sql`CREATE SEQUENCE IF NOT EXISTS order_number_seq START WITH 1000 INCREMENT BY 1`,
   );
-  logger.info("DB bootstrap completed (order_number_seq ensured)");
+  // One-shot canonicalization of already-stored hashes so that the new
+  // canonical-write path is consistent with historical data. All current
+  // chains use hex hashes, which are case-insensitive on-chain. Running
+  // LOWER() on every row is idempotent and safe to repeat across boots.
+  await db.execute(
+    sql`UPDATE sell_orders SET transaction_hash = LOWER(transaction_hash) WHERE transaction_hash IS NOT NULL AND transaction_hash <> LOWER(transaction_hash)`,
+  );
+  await db.execute(
+    sql`UPDATE wallet_transactions SET tx_hash = LOWER(tx_hash) WHERE tx_hash IS NOT NULL AND tx_hash <> LOWER(tx_hash)`,
+  );
+  await db.execute(
+    sql`UPDATE tx_hash_claims SET tx_hash = LOWER(tx_hash) WHERE tx_hash <> LOWER(tx_hash)`,
+  );
+  logger.info(
+    "DB bootstrap completed (order_number_seq + tx_hash canonicalization)",
+  );
 }

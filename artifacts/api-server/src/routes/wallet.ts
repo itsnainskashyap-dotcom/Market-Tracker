@@ -21,6 +21,7 @@ import {
 import { getOrCreateWallet, runWalletDepositCheck } from "../services/wallet";
 import { getPlatformSettings } from "../lib/settings";
 import { buildExplorerUrl } from "../services/orders";
+import { canonicalizeTxHash } from "../lib/tx-hash";
 
 const router: IRouter = Router();
 router.use(requireAuth);
@@ -108,6 +109,7 @@ router.post(
       throw new BadRequest("transactionHash is required");
     if (!body.amountUsdt || body.amountUsdt <= 0)
       throw new BadRequest("amountUsdt must be positive");
+    const txHashCanonical = canonicalizeTxHash(body.transactionHash);
     const settings = await getPlatformSettings();
     if (body.amountUsdt < settings.minWalletDepositUsdt) {
       throw new BadRequest(
@@ -127,11 +129,12 @@ router.post(
     if (networkRows.length === 0 || !networkRows[0].isActive) {
       throw new BadRequest("Network is not available");
     }
-    // Reject reuse of tx hash anywhere
+    // Reject reuse of tx hash anywhere (defense-in-depth; the canonical
+    // claim insert below is the binding guard).
     const dupOrder = await db
       .select({ id: sellOrdersTable.id })
       .from(sellOrdersTable)
-      .where(eq(sellOrdersTable.transactionHash, body.transactionHash.trim()))
+      .where(eq(sellOrdersTable.transactionHash, txHashCanonical))
       .limit(1);
     if (dupOrder.length > 0) {
       throw new Conflict("This transaction hash has already been used");
@@ -139,9 +142,7 @@ router.post(
     const dupTx = await db
       .select({ id: walletTransactionsTable.id })
       .from(walletTransactionsTable)
-      .where(
-        eq(walletTransactionsTable.txHash, body.transactionHash.trim()),
-      )
+      .where(eq(walletTransactionsTable.txHash, txHashCanonical))
       .limit(1);
     if (dupTx.length > 0) {
       throw new Conflict("This transaction hash is already submitted");
@@ -149,7 +150,7 @@ router.post(
 
     const wallet = await getOrCreateWallet(userId);
     const amountStr = body.amountUsdt.toString();
-    const txHashTrimmed = body.transactionHash.trim();
+    const txHashTrimmed = txHashCanonical;
     const networkIdNum = body.networkId;
     // Atomic: claim the global tx hash, row-lock the wallet, increment pending
     // with a SQL expression, and insert the wallet_transactions row inside
