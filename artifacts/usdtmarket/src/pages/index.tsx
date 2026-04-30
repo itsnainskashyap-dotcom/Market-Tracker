@@ -1,187 +1,434 @@
-import { useListActiveFunds, useListActiveNetworks } from "@workspace/api-client-react";
+import { useListActiveFunds, useListActiveNetworks, useGetCurrentUser } from "@workspace/api-client-react";
 import { SafeSvg } from "@/components/safe-svg";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { formatMoney } from "@/lib/format";
-import { ArrowRight, ShieldCheck, Zap, Coins } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowRightLeft,
+  Download,
+  Search,
+  Users,
+  ShieldCheck,
+  Zap,
+  TrendingUp,
+  Bell,
+  ChevronRight,
+  Coins,
+  CheckCircle2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { USDT_LOGO, UPI_LOGO, IMPS_LOGO, INR_LOGO, getNetworkLogo } from "@/lib/icons";
+import { Badge } from "@/components/ui/badge";
+import {
+  USDT_LOGO,
+  UPI_LOGO,
+  IMPS_LOGO,
+  INR_LOGO,
+  getNetworkLogo,
+} from "@/lib/icons";
 import { Brand } from "@/components/brand";
+import { useEffect, useState } from "react";
 
 export default function Home() {
+  const [, setLocation] = useLocation();
+  const { data: userResp } = useGetCurrentUser();
   const { data: funds, isLoading: fundsLoading } = useListActiveFunds();
   const { data: networks, isLoading: networksLoading } = useListActiveNetworks();
+  const [now, setNow] = useState(new Date());
+
+  // Auto-redirect logged-in users straight to the app dashboard
+  useEffect(() => {
+    if (userResp?.authenticated) setLocation("/dashboard");
+  }, [userResp?.authenticated, setLocation]);
+
+  // Live ticking clock for the app feel
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Sort funds by rate descending (best on top) for the highlight card
+  const sortedFunds = [...(funds ?? [])].sort(
+    (a, b) => Number(b.exchangeRateInrPerUsdt) - Number(a.exchangeRateInrPerUsdt),
+  );
+  const bestFund = sortedFunds[0];
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-background">
-      <header className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-card/80 backdrop-blur-md sticky top-0 z-50">
-        <Brand logoSize={36} textClassName="text-lg sm:text-xl" />
-        <div className="flex gap-2 sm:gap-3">
-          <Link href="/login">
-            <Button variant="ghost" size="sm" className="font-semibold">Log in</Button>
-          </Link>
-          <Link href="/register">
-            <Button size="sm" className="font-semibold shadow-sm">Get Started</Button>
-          </Link>
+    <div className="min-h-[100dvh] bg-muted/40 dark:bg-background">
+      {/* App-style sticky top bar */}
+      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur-md border-b">
+        <div className="max-w-md mx-auto flex items-center justify-between px-4 h-14">
+          <Brand logoSize={30} textClassName="text-base" />
+          <div className="flex items-center gap-2">
+            <Link href="/login">
+              <button
+                aria-label="Notifications"
+                className="w-9 h-9 rounded-full hover:bg-muted flex items-center justify-center text-muted-foreground"
+              >
+                <Bell className="w-5 h-5" />
+              </button>
+            </Link>
+            <Link href="/login">
+              <Button size="sm" variant="ghost" className="font-semibold h-9 px-3">
+                Log in
+              </Button>
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col items-center">
-        {/* Hero Section */}
-        <section className="w-full max-w-5xl px-6 py-16 md:py-28 flex flex-col items-center text-center space-y-7">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            Live INR Market • Open Now
-          </div>
+      {/* App canvas — phone-frame width on desktop, edge-to-edge on mobile */}
+      <main className="max-w-md mx-auto md:my-6 md:rounded-3xl md:overflow-hidden md:shadow-2xl md:shadow-emerald-900/10 md:border bg-background">
+        {/* Hero balance/rate card — looks like a wallet hero */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white px-5 pt-6 pb-8">
+          <div
+            className="absolute inset-0 opacity-[0.07]"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 20% 20%, white 1px, transparent 1px)",
+              backgroundSize: "22px 22px",
+            }}
+          />
+          <img
+            src={USDT_LOGO}
+            alt=""
+            className="absolute -right-10 -bottom-12 w-52 h-52 opacity-10 rotate-12 pointer-events-none"
+          />
 
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <img src={USDT_LOGO} alt="USDT" className="w-16 h-16 md:w-20 md:h-20 drop-shadow-md" />
-            <ArrowRight className="w-6 h-6 md:w-8 md:h-8 text-muted-foreground" />
-            <img src={INR_LOGO} alt="INR" className="w-16 h-16 md:w-20 md:h-20 drop-shadow-md" />
-          </div>
+          <div className="relative">
+            {/* Live status pill */}
+            <div className="flex items-center justify-between mb-4">
+              <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/20 rounded-full px-2.5 py-1 text-[11px] font-semibold">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
+                </span>
+                Live Market
+              </div>
+              <div className="text-[11px] text-white/70 tabular-nums font-medium">
+                {now.toLocaleTimeString("en-IN", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  hour12: true,
+                })}
+              </div>
+            </div>
 
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-foreground max-w-4xl leading-[1.1]">
-            Sell USDT for INR.{" "}
-            <span className="text-primary">Paid in minutes.</span>
-          </h1>
+            {/* Best-rate hero */}
+            <div className="text-white/80 text-[11px] uppercase tracking-wider font-bold mb-1">
+              Today's Best Rate
+            </div>
+            {fundsLoading || !bestFund ? (
+              <Skeleton className="h-12 w-40 bg-white/20" />
+            ) : (
+              <div className="flex items-end gap-2">
+                <img
+                  src={INR_LOGO}
+                  alt=""
+                  className="w-9 h-9 mb-1 drop-shadow"
+                />
+                <span className="text-5xl font-extrabold tracking-tight tabular-nums leading-none">
+                  {Number(bestFund.exchangeRateInrPerUsdt).toLocaleString(
+                    "en-IN",
+                    { maximumFractionDigits: 2 },
+                  )}
+                </span>
+                <span className="pb-1 text-base font-semibold text-white/80">
+                  / USDT
+                </span>
+              </div>
+            )}
+            <div className="flex items-center gap-1.5 mt-2 text-white/85 text-xs font-medium">
+              <TrendingUp className="w-3.5 h-3.5" />
+              {bestFund?.displayName ?? "Top fund"} • Updated live
+            </div>
 
-          <p className="text-lg md:text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            India ka trusted USDT-to-INR market. Best rates, no hidden fees,
-            instant payout via UPI ya direct bank transfer (IMPS).
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 pt-2 w-full sm:w-auto">
-            <Link href="/register" className="w-full sm:w-auto">
-              <Button size="lg" className="w-full sm:w-auto text-base h-12 px-7 font-bold shadow-lg shadow-primary/20">
-                Start Selling <ArrowRight className="ml-2 w-4 h-4" />
+            {/* Hero CTA */}
+            <Link href="/register">
+              <Button
+                size="lg"
+                className="w-full mt-5 h-12 bg-white hover:bg-white/95 text-emerald-700 font-bold shadow-xl shadow-emerald-900/20 text-base"
+              >
+                <ArrowRightLeft className="w-4 h-4 mr-2" />
+                Sell USDT Now
               </Button>
             </Link>
-            <Link href="/login" className="w-full sm:w-auto">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto text-base h-12 px-7 font-bold">
-                I already have an account
-              </Button>
-            </Link>
-          </div>
 
-          {/* Payout method strip */}
-          <div className="flex items-center gap-4 sm:gap-6 pt-4 opacity-90">
-            <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Payouts via</span>
-            <img src={UPI_LOGO} alt="UPI" className="h-7 sm:h-8 w-auto" />
-            <img src={IMPS_LOGO} alt="IMPS" className="h-7 sm:h-8 w-auto" />
-          </div>
-        </section>
-
-        {/* Live Rates */}
-        <section className="w-full border-y bg-card py-12 px-6">
-          <div className="max-w-5xl mx-auto">
-            <h2 className="text-2xl md:text-3xl font-bold mb-2 text-center">Today's Rates</h2>
-            <p className="text-center text-muted-foreground text-sm mb-8">Live exchange rates updated in real time</p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto">
-              {fundsLoading ? (
-                <>
-                  <Skeleton className="h-28 rounded-2xl" />
-                  <Skeleton className="h-28 rounded-2xl" />
-                </>
-              ) : funds?.map(fund => (
-                <div key={fund.id} className="bg-background border rounded-2xl p-5 shadow-sm flex flex-col justify-center hover:border-primary/40 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-3">
-                      {fund.fundSvgIcon ? (
-                        <SafeSvg svg={fund.fundSvgIcon} className="w-9 h-9" />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                          <Coins className="w-5 h-5" />
-                        </div>
-                      )}
-                      <span className="font-bold text-base">{fund.displayName}</span>
-                    </div>
-                    <span className="text-xs font-semibold text-muted-foreground bg-muted/50 px-2 py-1 rounded-md">Fee {fund.feePercentage}%</span>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <img src={USDT_LOGO} alt="" className="w-5 h-5" />
-                    <span className="text-3xl font-extrabold tracking-tight">{formatMoney(fund.exchangeRateInrPerUsdt)}</span>
-                    <span className="text-muted-foreground font-medium text-sm">/ USDT</span>
-                  </div>
-                </div>
-              ))}
+            {/* Trust mini-strip */}
+            <div className="flex items-center justify-center gap-3 mt-4 text-[11px] text-white/80">
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" /> Instant payout
+              </span>
+              <span className="opacity-40">•</span>
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3" /> Verified safe
+              </span>
+              <span className="opacity-40">•</span>
+              <span className="inline-flex items-center gap-1">
+                <Zap className="w-3 h-3" /> 0 KYC*
+              </span>
             </div>
           </div>
         </section>
 
-        {/* Supported networks */}
-        <section className="w-full max-w-5xl px-6 py-14">
-          <h2 className="text-xl md:text-2xl font-bold text-center mb-2">Supported Networks</h2>
-          <p className="text-center text-muted-foreground text-sm mb-8">Send USDT from any of these blockchain networks</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {/* Quick action tiles */}
+        <section className="px-5 -mt-4 relative z-10">
+          <div className="grid grid-cols-4 gap-2 bg-card border rounded-2xl p-3 shadow-lg shadow-black/5">
+            {[
+              {
+                icon: <ArrowRightLeft className="w-5 h-5" />,
+                label: "Sell",
+                href: "/register",
+                color: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
+              },
+              {
+                icon: <Download className="w-5 h-5" />,
+                label: "Deposit",
+                href: "/register",
+                color: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
+              },
+              {
+                icon: <Search className="w-5 h-5" />,
+                label: "Track",
+                href: "/login",
+                color: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+              },
+              {
+                icon: <Users className="w-5 h-5" />,
+                label: "Refer",
+                href: "/register",
+                color: "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300",
+              },
+            ].map((a) => (
+              <Link key={a.label} href={a.href}>
+                <button className="group w-full flex flex-col items-center gap-1.5 py-2 rounded-xl hover:bg-muted/50 transition-all">
+                  <div
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center ${a.color} group-hover:scale-110 transition-transform`}
+                  >
+                    {a.icon}
+                  </div>
+                  <span className="text-[11px] font-bold">{a.label}</span>
+                </button>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Live Rates list (compact app-style rows) */}
+        <section className="px-5 mt-7">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base font-bold tracking-tight">Live Rates</h2>
+            <Link
+              href="/register"
+              className="text-xs font-semibold text-primary hover:underline inline-flex items-center"
+            >
+              See all <ChevronRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          <div className="space-y-2">
+            {fundsLoading ? (
+              <>
+                <Skeleton className="h-16 rounded-2xl" />
+                <Skeleton className="h-16 rounded-2xl" />
+                <Skeleton className="h-16 rounded-2xl" />
+              </>
+            ) : (
+              sortedFunds.map((fund, idx) => (
+                <Link key={fund.id} href="/register">
+                  <div className="flex items-center gap-3 p-3 rounded-2xl border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer">
+                    {fund.fundSvgIcon ? (
+                      <SafeSvg svg={fund.fundSvgIcon} className="w-10 h-10 shrink-0" />
+                    ) : (
+                      <div className="w-10 h-10 shrink-0 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                        <Coins className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm truncate">
+                          {fund.displayName}
+                        </span>
+                        {idx === 0 && (
+                          <Badge className="h-4 px-1.5 text-[9px] font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-0">
+                            BEST
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Fee {fund.feePercentage}% • Min{" "}
+                        {Number(fund.minSellUsdt).toLocaleString("en-US", {
+                          maximumFractionDigits: 0,
+                        })}{" "}
+                        USDT
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="flex items-baseline gap-0.5 justify-end">
+                        <img src={INR_LOGO} alt="" className="w-3.5 h-3.5 self-center" />
+                        <span className="text-lg font-extrabold tracking-tight tabular-nums">
+                          {Number(fund.exchangeRateInrPerUsdt).toLocaleString(
+                            "en-IN",
+                            { maximumFractionDigits: 2 },
+                          )}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                        per USDT
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              ))
+            )}
+          </div>
+        </section>
+
+        {/* Networks chip row */}
+        <section className="px-5 mt-7">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base font-bold tracking-tight">Supported Networks</h2>
+            <span className="text-[11px] text-muted-foreground font-semibold">
+              {networks?.length ?? 0} chains
+            </span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin -mx-1 px-1">
             {networksLoading ? (
               <>
-                <Skeleton className="h-24 rounded-2xl" />
-                <Skeleton className="h-24 rounded-2xl" />
-                <Skeleton className="h-24 rounded-2xl" />
-                <Skeleton className="h-24 rounded-2xl" />
+                <Skeleton className="h-12 w-28 rounded-xl shrink-0" />
+                <Skeleton className="h-12 w-28 rounded-xl shrink-0" />
+                <Skeleton className="h-12 w-28 rounded-xl shrink-0" />
               </>
-            ) : networks?.map(net => {
-              const logo = getNetworkLogo(net.chainKey);
-              return (
-                <div key={net.id} className="bg-card border rounded-2xl p-4 flex flex-col items-center text-center gap-2">
-                  {logo ? (
-                    <img src={logo} alt={net.chainName} className="w-12 h-12" />
-                  ) : (
-                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">{net.chainKey}</div>
-                  )}
-                  <div className="font-bold text-sm">{net.chainName}</div>
-                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{net.chainKey}</div>
+            ) : (
+              networks?.map((net) => {
+                const logo = getNetworkLogo(net.chainKey);
+                return (
+                  <div
+                    key={net.id}
+                    className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl border bg-card"
+                  >
+                    {logo ? (
+                      <img src={logo} alt={net.chainName} className="w-7 h-7" />
+                    ) : (
+                      <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-[9px]">
+                        {net.chainKey}
+                      </div>
+                    )}
+                    <div className="leading-tight">
+                      <div className="font-bold text-xs">{net.chainName}</div>
+                      <div className="text-[9px] text-muted-foreground uppercase tracking-wider">
+                        {net.chainKey}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        {/* Payouts strip */}
+        <section className="px-5 mt-7">
+          <div className="rounded-2xl border bg-gradient-to-br from-card to-muted/30 p-4 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">
+                Get paid via
+              </div>
+              <div className="font-bold text-sm mt-0.5">UPI ya Bank IMPS</div>
+              <div className="text-[11px] text-muted-foreground">
+                Direct to your account in minutes
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <img src={UPI_LOGO} alt="UPI" className="h-7 w-auto" />
+              <img src={IMPS_LOGO} alt="IMPS" className="h-7 w-auto" />
+            </div>
+          </div>
+        </section>
+
+        {/* Why us — compact */}
+        <section className="px-5 mt-7">
+          <h2 className="text-base font-bold tracking-tight mb-3">
+            Why USDTMarket?
+          </h2>
+          <div className="space-y-2">
+            {[
+              {
+                icon: <Zap className="w-4 h-4" />,
+                title: "Instant Payouts",
+                body: "Blockchain confirmation ke turant baad INR your account me.",
+                color: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+              },
+              {
+                icon: <ShieldCheck className="w-4 h-4" />,
+                title: "Bank-Grade Security",
+                body: "Encrypted accounts, full audit trail on every transaction.",
+                color: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
+              },
+              {
+                icon: <TrendingUp className="w-4 h-4" />,
+                title: "Best Rates",
+                body: "Multiple liquidity funds compete for your trade.",
+                color: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
+              },
+            ].map((f) => (
+              <div
+                key={f.title}
+                className="flex items-start gap-3 p-3 rounded-2xl border bg-card"
+              >
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${f.color}`}
+                >
+                  {f.icon}
                 </div>
-              );
-            })}
+                <div className="min-w-0">
+                  <div className="font-bold text-sm">{f.title}</div>
+                  <div className="text-[12px] text-muted-foreground leading-snug mt-0.5">
+                    {f.body}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
-        {/* Features */}
-        <section className="w-full bg-muted/20 border-y">
-          <div className="max-w-5xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-3 gap-10">
-            <div className="flex flex-col items-start gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                <Zap className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold">Instant Payouts</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">INR aapke UPI ya bank account me minutes me — blockchain confirmation ke turant baad.</p>
-            </div>
-            <div className="flex flex-col items-start gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold">Bank-Grade Security</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">Encrypted accounts, strict compliance and full audit trails on every transaction.</p>
-            </div>
-            <div className="flex flex-col items-start gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/30 text-amber-600 flex items-center justify-center">
-                <Coins className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold">Best Rates</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">Multiple liquidity funds compete for your trade — you always get the top rate.</p>
-            </div>
+        {/* Footer mini */}
+        <div className="px-5 mt-7 pb-28 md:pb-6">
+          <div className="flex items-center justify-center gap-4 text-[11px] font-medium text-muted-foreground">
+            <Link href="/terms" className="hover:text-foreground">
+              Terms
+            </Link>
+            <span className="opacity-40">•</span>
+            <Link href="/privacy" className="hover:text-foreground">
+              Privacy
+            </Link>
+            <span className="opacity-40">•</span>
+            <Link href="/contact" className="hover:text-foreground">
+              Contact
+            </Link>
           </div>
-        </section>
-      </main>
-
-      <footer className="w-full border-t bg-card py-8 px-6">
-        <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <Brand logoSize={28} textClassName="text-base" />
-          <div className="flex gap-5 text-sm font-medium text-muted-foreground">
-            <Link href="/terms" className="hover:text-foreground">Terms</Link>
-            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
-            <Link href="/contact" className="hover:text-foreground">Contact</Link>
-          </div>
-          <div className="text-xs text-muted-foreground">
-            &copy; {new Date().getFullYear()} USDTMarket
+          <div className="text-center text-[10px] text-muted-foreground mt-2">
+            &copy; {new Date().getFullYear()} USDTMarket • Made for India
           </div>
         </div>
-      </footer>
+      </main>
+
+      {/* Sticky bottom CTA bar — app-style */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t md:hidden safe-area-bottom">
+        <div className="max-w-md mx-auto px-4 py-3 flex items-center gap-2">
+          <Link href="/login" className="flex-1">
+            <Button variant="outline" className="w-full h-11 font-bold">
+              Log in
+            </Button>
+          </Link>
+          <Link href="/register" className="flex-1">
+            <Button className="w-full h-11 font-bold shadow-md shadow-primary/20">
+              Get Started <ArrowRight className="w-4 h-4 ml-1" />
+            </Button>
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
