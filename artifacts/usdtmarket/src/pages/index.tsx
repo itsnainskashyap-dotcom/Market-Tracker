@@ -71,6 +71,35 @@ export default function Home() {
     return () => clearInterval(t);
   }, []);
 
+  // SEO: set document title + meta description on this landing page only.
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title =
+      "USDTMarket — Sell USDT, Get INR Instantly • TRC-20, ERC-20, BEP-20, Polygon";
+    const setMeta = (name: string, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(
+        `meta[name="${name}"]`,
+      );
+      if (!el) {
+        el = document.createElement("meta");
+        el.name = name;
+        document.head.appendChild(el);
+      }
+      el.content = content;
+    };
+    setMeta(
+      "description",
+      "India ka trusted USDT → INR exchange. 5 liquidity pools compete live for the best rate. Send USDT on TRC-20, ERC-20, BEP-20 or Polygon — UPI / IMPS payout in under 5 minutes, 24×7.",
+    );
+    setMeta(
+      "theme-color",
+      "#059669",
+    );
+    return () => {
+      document.title = prevTitle;
+    };
+  }, []);
+
   // Defensive: APIs always return arrays, but a transient cached failure
   // (e.g. pre-bootstrap empty body) used to crash render with `.map is not a function`.
   const fundsList = Array.isArray(funds) ? funds : [];
@@ -123,19 +152,25 @@ export default function Home() {
       </header>
 
       {/* ========== HERO ========== */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white">
+      <section className="relative overflow-hidden bg-slate-950 text-white">
+        {/* Layered gradient backdrop — green glow on a deep navy/slate base */}
         <div
-          className="absolute inset-0 opacity-[0.07]"
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_30%_0%,rgba(16,185,129,0.25),transparent_60%),radial-gradient(ellipse_50%_50%_at_85%_15%,rgba(20,184,166,0.18),transparent_60%)]"
+        />
+        <div
+          aria-hidden
+          className="absolute inset-0 opacity-[0.04]"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 20% 20%, white 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
+              "linear-gradient(to right, white 1px, transparent 1px), linear-gradient(to bottom, white 1px, transparent 1px)",
+            backgroundSize: "56px 56px",
           }}
         />
         <img
           src={USDT_LOGO}
           alt=""
-          className="absolute -right-24 -bottom-24 w-[420px] h-[420px] opacity-[0.08] rotate-12 pointer-events-none hidden md:block"
+          className="absolute -right-32 -bottom-32 w-[460px] h-[460px] opacity-[0.06] rotate-12 pointer-events-none hidden md:block"
         />
 
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 md:pt-20 md:pb-24">
@@ -254,6 +289,23 @@ export default function Home() {
                     {installStats.total.toLocaleString("en-IN")}+ installs
                   </span>
                 )}
+              </div>
+
+              {/* Supported networks strip — real brand logos, prominent */}
+              <div className="mt-7 pt-6 border-t border-white/10">
+                <div className="text-[10px] uppercase tracking-[0.18em] font-bold text-white/70 mb-3">
+                  Supported Networks
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {SUPPORTED_NETWORKS.map((n) => (
+                    <HeroNetwork
+                      key={n.chainKey}
+                      chainKey={n.chainKey}
+                      name={n.name}
+                      code={n.code}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -463,76 +515,61 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ========== NETWORKS + PAYOUT ========== */}
+      {/* ========== NETWORKS ========== */}
       <section id="networks" className="max-w-6xl mx-auto px-4 sm:px-6 py-14 md:py-20">
-        <div className="grid md:grid-cols-2 gap-10 items-start">
-          <div>
-            <div className="text-xs uppercase tracking-wider font-bold text-primary mb-2">
-              Supported Networks
-            </div>
-            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Send USDT from any major chain
-            </h2>
-            <p className="mt-3 text-muted-foreground">
-              We accept USDT on the most-used networks. Pick whatever's
-              cheapest for you to transfer.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {networksLoading ? (
-                <>
-                  <Skeleton className="h-12 w-32 rounded-xl" />
-                  <Skeleton className="h-12 w-32 rounded-xl" />
-                  <Skeleton className="h-12 w-32 rounded-xl" />
-                </>
-              ) : (
-                networksList.map((net) => {
-                  const logo = getNetworkLogo(net.chainKey);
-                  return (
-                    <div
-                      key={net.id}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border bg-card"
-                    >
-                      {logo ? (
-                        <img src={logo} alt={net.chainName} className="w-7 h-7" />
-                      ) : (
-                        <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-[9px]">
-                          {net.chainKey}
-                        </div>
-                      )}
-                      <div className="leading-tight">
-                        <div className="font-bold text-sm">{net.chainName}</div>
-                        <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                          {net.chainKey}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <div className="text-xs uppercase tracking-[0.18em] font-bold text-primary mb-2">
+            Supported Networks
           </div>
+          <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight">
+            Send USDT from any major chain
+          </h2>
+          <p className="mt-3 text-muted-foreground">
+            We accept USDT on all 4 high-volume networks. Pick whichever has
+            the lowest gas fee for your wallet.
+          </p>
+        </div>
 
-          <div className="rounded-3xl border bg-gradient-to-br from-emerald-50 via-card to-card dark:from-emerald-950/30 p-6 md:p-8">
-            <div className="text-xs uppercase tracking-wider font-bold text-primary mb-2">
-              Get Paid
+        {/* Curated 4-network grid using real brand logos. We show the
+            canonical 4 chains regardless of admin DB ordering so the page
+            stays visually balanced. Driven by SUPPORTED_NETWORKS constant. */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {SUPPORTED_NETWORKS.map((n) => (
+            <NetworkCard key={n.chainKey} {...n} />
+          ))}
+        </div>
+
+        {/* Payout row */}
+        <div className="mt-10 rounded-3xl border bg-gradient-to-br from-emerald-50 via-card to-card dark:from-emerald-950/30 p-6 md:p-8">
+          <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
+            <div>
+              <div className="text-xs uppercase tracking-[0.18em] font-bold text-primary mb-2">
+                Get Paid
+              </div>
+              <h3 className="text-2xl font-extrabold tracking-tight">
+                UPI ya Bank IMPS — direct to your account
+              </h3>
+              <p className="mt-2 text-sm text-muted-foreground max-w-xl">
+                Add your UPI ID or bank details once. Every payout lands
+                instantly to the same account, no extra confirmation needed.
+              </p>
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-xl">
+                <Mini icon={<Clock className="w-3.5 h-3.5" />} label="Avg payout" value="< 5 min" />
+                <Mini icon={<Lock className="w-3.5 h-3.5" />} label="Encrypted" value="AES-256" />
+                <Mini icon={<ShieldCheck className="w-3.5 h-3.5" />} label="On-chain" value="Audited" />
+                <Mini icon={<Zap className="w-3.5 h-3.5" />} label="Available" value="24×7" />
+              </div>
             </div>
-            <h3 className="text-2xl font-extrabold tracking-tight">
-              UPI ya Bank IMPS — direct to your account
-            </h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Add your UPI ID or bank details once. Every payout lands
-              instantly to the same account, no extra confirmation needed.
-            </p>
-            <div className="mt-5 flex items-center gap-4">
-              <img src={UPI_LOGO} alt="UPI" className="h-10 w-auto" />
-              <img src={IMPS_LOGO} alt="IMPS" className="h-10 w-auto" />
-            </div>
-            <div className="mt-6 grid grid-cols-2 gap-3 text-xs">
-              <Mini icon={<Clock className="w-3.5 h-3.5" />} label="Avg payout" value="< 5 min" />
-              <Mini icon={<Lock className="w-3.5 h-3.5" />} label="Encrypted" value="AES-256" />
+            <div className="flex items-center gap-4 md:flex-col md:items-end">
+              <img src={UPI_LOGO} alt="UPI" className="h-11 w-auto" />
+              <img src={IMPS_LOGO} alt="IMPS" className="h-11 w-auto" />
             </div>
           </div>
         </div>
+
+        {networksLoading && (
+          <div className="sr-only">Loading network configuration…</div>
+        )}
       </section>
 
       {/* ========== WHY US ========== */}
@@ -686,6 +723,161 @@ export default function Home() {
 }
 
 /* ========== Small presentational helpers ========== */
+
+// Single source of truth for the 4 canonical chains we accept on the
+// landing page. Used by both the hero strip and the Networks section grid.
+type ChainKey = "TRC20" | "BEP20" | "ERC20" | "POLYGON";
+
+interface SupportedNetwork {
+  chainKey: ChainKey;
+  name: string;
+  code: string; // human display code (e.g. "TRC-20")
+  tagline: string;
+  min: string;
+  confirms: string;
+}
+
+const SUPPORTED_NETWORKS: readonly SupportedNetwork[] = [
+  {
+    chainKey: "TRC20",
+    name: "Tron",
+    code: "TRC-20",
+    tagline:
+      "Lowest gas, fastest finality. Most popular for INR off-ramp.",
+    min: "10 USDT",
+    confirms: "~3 min",
+  },
+  {
+    chainKey: "BEP20",
+    name: "BNB Smart Chain",
+    code: "BEP-20",
+    tagline: "Cheap and fast. Widely supported by Binance & exchanges.",
+    min: "10 USDT",
+    confirms: "~3 min",
+  },
+  {
+    chainKey: "ERC20",
+    name: "Ethereum",
+    code: "ERC-20",
+    tagline: "The original. Highest liquidity but higher gas fees.",
+    min: "10 USDT",
+    confirms: "~5 min",
+  },
+  {
+    chainKey: "POLYGON",
+    name: "Polygon",
+    code: "POLYGON",
+    tagline: "Low-cost L2 alternative. Great for frequent small trades.",
+    min: "10 USDT",
+    confirms: "~3 min",
+  },
+] as const;
+
+// Visual identity for each supported network — brand color + accent ring.
+// Keep this in sync with NETWORK_LOGOS in src/lib/icons.ts.
+const NETWORK_STYLE: Record<ChainKey, { ring: string; pill: string }> = {
+  TRC20: {
+    ring: "ring-red-500/20 dark:ring-red-400/30",
+    pill: "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-300",
+  },
+  BEP20: {
+    ring: "ring-yellow-500/25 dark:ring-yellow-400/30",
+    pill:
+      "bg-yellow-50 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300",
+  },
+  ERC20: {
+    ring: "ring-slate-400/30 dark:ring-slate-300/30",
+    pill:
+      "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+  },
+  POLYGON: {
+    ring: "ring-purple-500/25 dark:ring-purple-400/30",
+    pill:
+      "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300",
+  },
+};
+
+function HeroNetwork({
+  chainKey,
+  name,
+  code,
+}: {
+  chainKey: ChainKey;
+  name: string;
+  code: string;
+}) {
+  const logo = getNetworkLogo(chainKey);
+  return (
+    <div className="inline-flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 rounded-xl pl-2 pr-3 py-1.5 transition-colors backdrop-blur-sm">
+      {logo && (
+        <img src={logo} alt="" className="w-7 h-7 rounded-full bg-white p-0.5" />
+      )}
+      <div className="leading-tight">
+        <div className="text-[12px] font-bold text-white">{name}</div>
+        <div className="text-[9px] uppercase tracking-wider text-white/60 font-bold">
+          {code}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NetworkCard({
+  chainKey,
+  name,
+  code,
+  tagline,
+  min,
+  confirms,
+}: SupportedNetwork) {
+  const style = NETWORK_STYLE[chainKey];
+  const logo = getNetworkLogo(chainKey);
+  return (
+    <div
+      className={`group relative rounded-2xl border bg-card p-5 hover:shadow-xl hover:-translate-y-0.5 transition-all ring-1 ${style.ring}`}
+      data-testid={`network-card-${chainKey.toLowerCase()}`}
+    >
+      <div className="flex items-center gap-3">
+        {logo ? (
+          <img
+            src={logo}
+            alt={name}
+            className="w-12 h-12 shrink-0 rounded-full bg-white p-1 shadow-sm"
+          />
+        ) : (
+          <div className="w-12 h-12 shrink-0 rounded-full bg-muted" />
+        )}
+        <div className="min-w-0">
+          <div className="font-extrabold text-sm leading-tight truncate">
+            {name}
+          </div>
+          <div
+            className={`mt-1 inline-block text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded ${style.pill}`}
+          >
+            {code}
+          </div>
+        </div>
+      </div>
+      <p className="mt-3 text-[12px] text-muted-foreground leading-snug">
+        {tagline}
+      </p>
+      <div className="mt-4 pt-3 border-t flex items-center justify-between text-[11px]">
+        <div>
+          <div className="text-muted-foreground uppercase tracking-wider font-bold text-[9px]">
+            Min
+          </div>
+          <div className="font-bold tabular-nums">{min}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-muted-foreground uppercase tracking-wider font-bold text-[9px]">
+            Confirms
+          </div>
+          <div className="font-bold tabular-nums">{confirms}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
