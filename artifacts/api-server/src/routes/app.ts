@@ -4,8 +4,58 @@ import { db, appInstallsTable } from "@workspace/db";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { asyncHandler } from "../lib/async-handler";
 import { TrackAppInstallBody } from "@workspace/api-zod";
+import path from "node:path";
+import fs from "node:fs";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
+
+// Resolve the APK file at runtime by trying a list of candidate paths.
+// The api-server runs from the monorepo root in production (cwd-based),
+// while in dev the file lives next to the Vite project's `public/` folder.
+function locateApkFile(): string | null {
+  const candidates = [
+    // Built static output (deployed)
+    path.resolve(process.cwd(), "artifacts/usdtmarket/dist/public/usdtmarket.apk"),
+    // Source public dir (dev / before vite build)
+    path.resolve(process.cwd(), "artifacts/usdtmarket/public/usdtmarket.apk"),
+    // If cwd is the api-server dist itself
+    path.resolve(process.cwd(), "../usdtmarket/dist/public/usdtmarket.apk"),
+    path.resolve(process.cwd(), "../usdtmarket/public/usdtmarket.apk"),
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
+// Public APK download endpoint with explicit Android package MIME so the file
+// is saved as .apk (not .zip) regardless of the upstream static handler.
+router.get(
+  "/apk",
+  asyncHandler(async (_req, res) => {
+    const apkPath = locateApkFile();
+    if (!apkPath) {
+      logger.error({ cwd: process.cwd() }, "APK file not found");
+      res.status(404).json({ error: "APK not available" });
+      return;
+    }
+    const stat = fs.statSync(apkPath);
+    res.setHeader("Content-Type", "application/vnd.android.package-archive");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="USDTMarket.apk"',
+    );
+    res.setHeader("Content-Length", String(stat.size));
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    fs.createReadStream(apkPath).pipe(res);
+  }),
+);
 
 // Public, anonymous endpoint — keep it cheap and abuse-resistant.
 const installEventLimiter = rateLimit({

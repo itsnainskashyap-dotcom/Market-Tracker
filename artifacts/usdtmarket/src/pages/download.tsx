@@ -158,7 +158,7 @@ export default function DownloadPage() {
               </div>
             ) : platform === "android" ? (
               <a
-                href="/usdtmarket.apk"
+                href="/api/app/apk"
                 download="USDTMarket.apk"
                 onClick={() => recordEvent("hero_apk")}
                 className="mt-6 inline-flex items-center justify-center gap-2 w-full max-w-xs h-14 bg-white hover:bg-white/95 text-emerald-700 text-base font-bold shadow-xl shadow-emerald-900/30 rounded-md transition-colors"
@@ -265,7 +265,7 @@ export default function DownloadPage() {
                 <li><strong>Install</strong> dabao — bas, app ready</li>
               </ol>
               <a
-                href="/usdtmarket.apk"
+                href="/api/app/apk"
                 download="USDTMarket.apk"
                 onClick={() => recordEvent("manual_link")}
                 className="mt-4 inline-flex items-center justify-center gap-2 w-full h-11 rounded-md bg-foreground text-background text-sm font-bold hover:opacity-90 active:opacity-80 transition-opacity"

@@ -14,9 +14,22 @@ function parseAllowedOrigins(raw: string | undefined): string[] {
     .filter((s) => s.length > 0);
 }
 
+function parseReplitDomains(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().replace(/^https?:\/\//, "").replace(/\/+$/, ""))
+    .filter((s) => s.length > 0);
+}
+
 function deriveAppUrl(): string {
   const explicit = process.env["APP_URL"]?.trim();
   if (explicit) return explicit.replace(/\/+$/, "");
+  // Production deployments expose REPLIT_DOMAINS (comma-separated). Take the first.
+  const deployedDomains = parseReplitDomains(process.env["REPLIT_DOMAINS"]);
+  if (deployedDomains.length > 0) {
+    return `https://${deployedDomains[0]}`;
+  }
   const replitDomain = process.env["REPLIT_DEV_DOMAIN"]?.trim();
   if (replitDomain) {
     return `https://${replitDomain.replace(/\/+$/, "")}`;
@@ -70,11 +83,19 @@ export function isAdminEmail(email: string | undefined | null): boolean {
 /**
  * Build the list of origins allowed to use credentialed requests against this API.
  * - Explicit ALLOWED_ORIGINS env value always wins.
+ * - All hosts in REPLIT_DOMAINS (set automatically by Replit autoscale deployments,
+ *   and includes secondary / custom domains when configured) are allow-listed.
  * - In dev we also auto-allow the Replit dev domain and common localhost ports.
  */
 export function buildAllowedOrigins(): string[] {
   const set = new Set<string>(env.allowedOrigins);
   if (env.appUrl && env.appUrl !== "http://localhost") set.add(env.appUrl);
+  // Add EVERY production deployment domain (REPLIT_DOMAINS is comma-separated
+  // and may contain primary + custom + secondary domains). Without this,
+  // requests from non-primary domains will hit the origin guard and 403.
+  for (const host of parseReplitDomains(process.env["REPLIT_DOMAINS"])) {
+    set.add(`https://${host}`);
+  }
   const replitDomain = process.env["REPLIT_DEV_DOMAIN"]?.trim();
   if (replitDomain) set.add(`https://${replitDomain.replace(/\/+$/, "")}`);
   if (!env.isProd) {
