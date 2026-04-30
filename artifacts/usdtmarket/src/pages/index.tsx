@@ -15,7 +15,9 @@ import {
   ChevronRight,
   Coins,
   CheckCircle2,
+  Smartphone,
 } from "lucide-react";
+import { isStandalone } from "@/lib/pwa";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -36,10 +38,17 @@ export default function Home() {
   const { data: networks, isLoading: networksLoading } = useListActiveNetworks();
   const [now, setNow] = useState(new Date());
 
-  // Auto-redirect logged-in users straight to the app dashboard
+  // Auto-redirect: logged-in users → dashboard.
+  // When app is launched as installed PWA (standalone) and user is NOT logged in,
+  // send them straight to the login screen — exactly like opening a real app.
   useEffect(() => {
-    if (userResp?.authenticated) setLocation("/dashboard");
-  }, [userResp?.authenticated, setLocation]);
+    if (userResp === undefined) return;
+    if (userResp.authenticated) {
+      setLocation("/dashboard");
+    } else if (isStandalone()) {
+      setLocation("/login");
+    }
+  }, [userResp, setLocation]);
 
   // Live ticking clock for the app feel
   useEffect(() => {
@@ -213,6 +222,46 @@ export default function Home() {
               </Link>
             ))}
           </div>
+        </section>
+
+        {/* Download-app banner — installable PWA */}
+        <section className="px-5 mt-6">
+          <Link href="/download">
+            <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-r from-emerald-500 to-teal-600 text-white p-4 flex items-center gap-3 shadow-lg shadow-emerald-900/15 hover:shadow-xl transition-shadow cursor-pointer">
+              <div
+                className="absolute inset-0 opacity-[0.08]"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(circle at 80% 30%, white 1px, transparent 1px)",
+                  backgroundSize: "16px 16px",
+                }}
+              />
+              <div className="w-12 h-12 rounded-2xl bg-white shadow-lg shrink-0 flex items-center justify-center p-1.5 relative">
+                <img
+                  src="/icons/icon-512.png"
+                  alt=""
+                  className="w-full h-full object-contain rounded-xl"
+                />
+              </div>
+              <div className="flex-1 min-w-0 relative">
+                <div className="flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span className="text-[10px] uppercase font-bold tracking-wider opacity-90">
+                    Mobile App
+                  </span>
+                </div>
+                <div className="font-extrabold text-sm leading-tight mt-0.5">
+                  Download USDTMarket app
+                </div>
+                <div className="text-[11px] opacity-90 leading-tight">
+                  1-tap install • Login direct app me
+                </div>
+              </div>
+              <div className="relative flex items-center gap-1 bg-white text-emerald-700 rounded-full px-3 py-1.5 font-bold text-xs shrink-0">
+                <Download className="w-3.5 h-3.5" /> Get
+              </div>
+            </div>
+          </Link>
         </section>
 
         {/* Live Rates list (compact app-style rows) */}

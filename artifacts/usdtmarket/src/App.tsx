@@ -9,6 +9,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/index";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
+import DownloadPage from "@/pages/download";
 
 // User pages
 import Dashboard from "@/pages/dashboard";
@@ -44,6 +45,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/download" component={DownloadPage} />
       <Route path="/terms" component={TermsPage} />
       <Route path="/privacy" component={PrivacyPage} />
       <Route path="/contact" component={ContactPage} />

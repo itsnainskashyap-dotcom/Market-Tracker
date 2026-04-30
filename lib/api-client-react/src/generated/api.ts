@@ -25,6 +25,7 @@ import type {
   AdminReferralRow,
   AdminUser,
   AdminUserDetail,
+  AppInstallStats,
   ApproveOrderRequest,
   BlockchainNetwork,
   CreateOrderRequest,
@@ -54,6 +55,7 @@ import type {
   SubmitTxRequest,
   SuccessResponse,
   SuspendUserRequest,
+  TrackAppInstallRequest,
   UpdateAdminSettingsRequest,
   UpdateProfileRequest,
   UpsertFundRequest,
@@ -2504,6 +2506,167 @@ export const useMarkNotificationsRead = <
 > => {
   return useMutation(getMarkNotificationsReadMutationOptions(options));
 };
+
+/**
+ * @summary Anonymously record an app install / download event from the landing page
+ */
+export const getTrackAppInstallUrl = () => {
+  return `/api/app/install-event`;
+};
+
+export const trackAppInstall = async (
+  trackAppInstallRequest: TrackAppInstallRequest,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getTrackAppInstallUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(trackAppInstallRequest),
+  });
+};
+
+export const getTrackAppInstallMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof trackAppInstall>>,
+    TError,
+    { data: BodyType<TrackAppInstallRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof trackAppInstall>>,
+  TError,
+  { data: BodyType<TrackAppInstallRequest> },
+  TContext
+> => {
+  const mutationKey = ["trackAppInstall"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof trackAppInstall>>,
+    { data: BodyType<TrackAppInstallRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return trackAppInstall(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TrackAppInstallMutationResult = NonNullable<
+  Awaited<ReturnType<typeof trackAppInstall>>
+>;
+export type TrackAppInstallMutationBody = BodyType<TrackAppInstallRequest>;
+export type TrackAppInstallMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Anonymously record an app install / download event from the landing page
+ */
+export const useTrackAppInstall = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof trackAppInstall>>,
+    TError,
+    { data: BodyType<TrackAppInstallRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof trackAppInstall>>,
+  TError,
+  { data: BodyType<TrackAppInstallRequest> },
+  TContext
+> => {
+  return useMutation(getTrackAppInstallMutationOptions(options));
+};
+
+/**
+ * @summary Public install counter (total + last 24h) for the landing page
+ */
+export const getGetAppInstallStatsUrl = () => {
+  return `/api/app/install-stats`;
+};
+
+export const getAppInstallStats = async (
+  options?: RequestInit,
+): Promise<AppInstallStats> => {
+  return customFetch<AppInstallStats>(getGetAppInstallStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAppInstallStatsQueryKey = () => {
+  return [`/api/app/install-stats`] as const;
+};
+
+export const getGetAppInstallStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAppInstallStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAppInstallStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAppInstallStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAppInstallStats>>
+  > = ({ signal }) => getAppInstallStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAppInstallStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAppInstallStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAppInstallStats>>
+>;
+export type GetAppInstallStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Public install counter (total + last 24h) for the landing page
+ */
+
+export function useGetAppInstallStats<
+  TData = Awaited<ReturnType<typeof getAppInstallStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAppInstallStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAppInstallStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get publicly visible platform settings

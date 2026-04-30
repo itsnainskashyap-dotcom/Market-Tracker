@@ -555,6 +555,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  # ----- App install tracking (PWA / web-to-app) -----
+  /app/install-event:
+    post:
+      operationId: trackAppInstall
+      tags: [app]
+      summary: Anonymously record an app install / download event from the landing page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackAppInstallRequest"
+      responses:
+        "200":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /app/install-stats:
+    get:
+      operationId: getAppInstallStats
+      tags: [app]
+      summary: Public install counter (total + last 24h) for the landing page
+      responses:
+        "200":
+          description: Install stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppInstallStats"
+
   # ----- Public platform settings -----
   /settings/public:
     get:
@@ -1878,6 +1911,29 @@ components:
             type: integer
         all:
           type: boolean
+
+    TrackAppInstallRequest:
+      type: object
+      required: [platform, outcome]
+      properties:
+        platform:
+          type: string
+          enum: [android, ios, desktop, unknown]
+        outcome:
+          type: string
+          enum: [prompted, accepted, dismissed, ios_instructions, manual_link]
+        source:
+          type: string
+          nullable: true
+
+    AppInstallStats:
+      type: object
+      required: [total, last24h]
+      properties:
+        total:
+          type: integer
+        last24h:
+          type: integer
 
     PublicPlatformSettings:
       type: object

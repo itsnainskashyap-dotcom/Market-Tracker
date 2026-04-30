@@ -444,6 +444,38 @@ export interface MarkNotificationsReadRequest {
   all?: boolean;
 }
 
+export type TrackAppInstallRequestPlatform =
+  (typeof TrackAppInstallRequestPlatform)[keyof typeof TrackAppInstallRequestPlatform];
+
+export const TrackAppInstallRequestPlatform = {
+  android: "android",
+  ios: "ios",
+  desktop: "desktop",
+  unknown: "unknown",
+} as const;
+
+export type TrackAppInstallRequestOutcome =
+  (typeof TrackAppInstallRequestOutcome)[keyof typeof TrackAppInstallRequestOutcome];
+
+export const TrackAppInstallRequestOutcome = {
+  prompted: "prompted",
+  accepted: "accepted",
+  dismissed: "dismissed",
+  ios_instructions: "ios_instructions",
+  manual_link: "manual_link",
+} as const;
+
+export interface TrackAppInstallRequest {
+  platform: TrackAppInstallRequestPlatform;
+  outcome: TrackAppInstallRequestOutcome;
+  source?: string | null;
+}
+
+export interface AppInstallStats {
+  total: number;
+  last24h: number;
+}
+
 export interface PublicPlatformSettings {
   platformName: string;
   supportContact?: string | null;

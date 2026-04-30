@@ -16,3 +16,4 @@ export * from "./blockchain-check-logs";
 export * from "./support-tickets";
 export * from "./sessions";
 export * from "./tx-hash-claims";
+export * from "./app-installs";

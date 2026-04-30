@@ -991,6 +991,34 @@ export const MarkNotificationsReadResponse = zod.object({
 });
 
 /**
+ * @summary Anonymously record an app install / download event from the landing page
+ */
+export const TrackAppInstallBody = zod.object({
+  platform: zod.enum(["android", "ios", "desktop", "unknown"]),
+  outcome: zod.enum([
+    "prompted",
+    "accepted",
+    "dismissed",
+    "ios_instructions",
+    "manual_link",
+  ]),
+  source: zod.string().nullish(),
+});
+
+export const TrackAppInstallResponse = zod.object({
+  success: zod.boolean(),
+  count: zod.number().optional(),
+});
+
+/**
+ * @summary Public install counter (total + last 24h) for the landing page
+ */
+export const GetAppInstallStatsResponse = zod.object({
+  total: zod.number(),
+  last24h: zod.number(),
+});
+
+/**
  * @summary Get publicly visible platform settings
  */
 export const GetPublicSettingsResponse = zod.object({

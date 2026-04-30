@@ -11,6 +11,7 @@ import profileRouter from "./profile";
 import notificationsRouter from "./notifications";
 import settingsRouter from "./settings";
 import adminRouter from "./admin";
+import appRouter from "./app";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use("/profile", profileRouter);
 router.use("/notifications", notificationsRouter);
 router.use("/settings", settingsRouter);
 router.use("/admin", adminRouter);
+router.use("/app", appRouter);
 
 export default router;
