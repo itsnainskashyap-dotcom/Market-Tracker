@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { LayoutDashboard, ListOrdered, Users, Network, Settings, ArrowLeft } from "lucide-react";
+import { Brand } from "@/components/brand";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -17,10 +18,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           <Link href="/dashboard" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit">
             <ArrowLeft className="w-4 h-4" /> Back to App
           </Link>
-          <h1 className="font-bold text-foreground text-xl tracking-tight flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <span className="bg-destructive/10 text-destructive px-2 py-0.5 rounded-md text-xs uppercase tracking-wider font-bold">Admin</span>
-            USDTMarket
-          </h1>
+            <Brand logoSize={28} textClassName="text-base" />
+          </div>
         </div>
         
         <nav className="flex-1 px-4 space-y-1 mt-4 overflow-y-auto">

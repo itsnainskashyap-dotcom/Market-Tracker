@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { toast } from "sonner";
+import { Brand } from "@/components/brand";
 import { Loader2, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useEffect } from "react";
@@ -15,8 +16,8 @@ import { useEffect } from "react";
 const registerSchema = z.object({
   email: z.string().email("Enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters").max(128),
-  name: z.string().max(100).optional(),
-  referralCode: z.string().optional(),
+  name: z.string().max(80, "Name is too long").optional(),
+  referralCode: z.string().max(32, "Referral code is too long").optional(),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
@@ -57,7 +58,9 @@ export default function Register() {
 
   return (
     <div className="min-h-[100dvh] flex items-center justify-center bg-muted/30 p-4 py-12">
-      <Link href="/" className="absolute top-6 left-6 font-bold text-primary text-xl tracking-tight">USDTMarket</Link>
+      <Link href="/" className="absolute top-6 left-6">
+        <Brand logoSize={32} textClassName="text-lg" />
+      </Link>
 
       <Card className="w-full max-w-md shadow-lg border-muted">
         <CardHeader className="space-y-2 text-center pb-8">

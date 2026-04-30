@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { toast } from "sonner";
+import { Brand } from "@/components/brand";
 import { Loader2, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -46,7 +47,9 @@ export default function Login() {
 
   return (
     <div className="min-h-[100dvh] flex items-center justify-center bg-muted/30 p-4">
-      <Link href="/" className="absolute top-6 left-6 font-bold text-primary text-xl tracking-tight">USDTMarket</Link>
+      <Link href="/" className="absolute top-6 left-6">
+        <Brand logoSize={32} textClassName="text-lg" />
+      </Link>
 
       <Card className="w-full max-w-md shadow-lg border-muted">
         <CardHeader className="space-y-2 text-center pb-8">

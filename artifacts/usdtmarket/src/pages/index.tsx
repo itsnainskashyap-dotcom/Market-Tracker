@@ -5,7 +5,8 @@ import { formatMoney } from "@/lib/format";
 import { ArrowRight, ShieldCheck, Zap, Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { USDT_LOGO, UPI_LOGO, IMPS_LOGO, getNetworkLogo } from "@/lib/icons";
+import { USDT_LOGO, UPI_LOGO, IMPS_LOGO, INR_LOGO, getNetworkLogo } from "@/lib/icons";
+import { Brand } from "@/components/brand";
 
 export default function Home() {
   const { data: funds, isLoading: fundsLoading } = useListActiveFunds();
@@ -14,12 +15,7 @@ export default function Home() {
   return (
     <div className="min-h-[100dvh] flex flex-col bg-background">
       <header className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-card/80 backdrop-blur-md sticky top-0 z-50">
-        <div className="flex items-center gap-2">
-          <img src={USDT_LOGO} alt="USDT" className="w-8 h-8" />
-          <div className="font-bold text-foreground text-lg sm:text-xl tracking-tight">
-            USDT<span className="text-primary">Market</span>
-          </div>
-        </div>
+        <Brand logoSize={36} textClassName="text-lg sm:text-xl" />
         <div className="flex gap-2 sm:gap-3">
           <Link href="/login">
             <Button variant="ghost" size="sm" className="font-semibold">Log in</Button>
@@ -42,9 +38,9 @@ export default function Home() {
           </div>
 
           <div className="flex items-center justify-center gap-3 mb-2">
-            <img src={USDT_LOGO} alt="USDT" className="w-14 h-14 md:w-16 md:h-16" />
+            <img src={USDT_LOGO} alt="USDT" className="w-16 h-16 md:w-20 md:h-20 drop-shadow-md" />
             <ArrowRight className="w-6 h-6 md:w-8 md:h-8 text-muted-foreground" />
-            <div className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center font-extrabold text-2xl md:text-3xl shadow-lg shadow-emerald-500/30">₹</div>
+            <img src={INR_LOGO} alt="INR" className="w-16 h-16 md:w-20 md:h-20 drop-shadow-md" />
           </div>
 
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-foreground max-w-4xl leading-[1.1]">
@@ -175,10 +171,7 @@ export default function Home() {
 
       <footer className="w-full border-t bg-card py-8 px-6">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <img src={USDT_LOGO} alt="USDT" className="w-6 h-6" />
-            <div className="font-bold text-base tracking-tight">USDT<span className="text-primary">Market</span></div>
-          </div>
+          <Brand logoSize={28} textClassName="text-base" />
           <div className="flex gap-5 text-sm font-medium text-muted-foreground">
             <Link href="/terms" className="hover:text-foreground">Terms</Link>
             <Link href="/privacy" className="hover:text-foreground">Privacy</Link>

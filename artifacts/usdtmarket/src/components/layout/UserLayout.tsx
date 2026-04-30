@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Home, Wallet, ListOrdered, User, ArrowRightLeft } from "lucide-react";
 import { useGetCurrentUser } from "@workspace/api-client-react";
 import { NotificationBell } from "@/components/notification-bell";
-import { USDT_LOGO } from "@/lib/icons";
+import { Brand } from "@/components/brand";
 
 interface UserLayoutProps {
   children: ReactNode;
@@ -17,9 +17,8 @@ export function UserLayout({ children }: UserLayoutProps) {
     <div className="min-h-[100dvh] flex flex-col bg-background md:flex-row">
       {/* Mobile Header */}
       <header className="md:hidden sticky top-0 z-50 flex items-center justify-between px-4 h-14 bg-card/90 backdrop-blur-md border-b">
-        <Link href="/dashboard" className="flex items-center gap-2">
-          <img src={USDT_LOGO} alt="USDT" className="w-7 h-7" />
-          <span className="font-bold text-foreground text-lg tracking-tight">USDT<span className="text-primary">Market</span></span>
+        <Link href="/dashboard">
+          <Brand logoSize={28} textClassName="text-lg" />
         </Link>
         <NotificationBell iconClassName="w-6 h-6 text-muted-foreground" />
       </header>
@@ -27,9 +26,8 @@ export function UserLayout({ children }: UserLayoutProps) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r bg-card min-h-[100dvh] sticky top-0">
         <div className="p-6">
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <img src={USDT_LOGO} alt="USDT" className="w-8 h-8" />
-            <span className="font-bold text-foreground text-2xl tracking-tight">USDT<span className="text-primary">Market</span></span>
+          <Link href="/dashboard">
+            <Brand logoSize={36} textClassName="text-xl" />
           </Link>
         </div>
         

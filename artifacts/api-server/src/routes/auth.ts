@@ -41,10 +41,16 @@ const registerSchema = z.object({
     .max(128, "Password is too long"),
   name: z
     .string()
-    .min(1, "Name is required")
     .max(80, "Name is too long")
-    .optional(),
-  referralCode: z.string().trim().max(32).optional().nullable(),
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+  referralCode: z
+    .string()
+    .max(32)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
 });
 
 const loginSchema = z.object({

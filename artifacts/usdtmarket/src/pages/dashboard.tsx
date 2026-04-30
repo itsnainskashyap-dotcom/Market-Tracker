@@ -3,11 +3,11 @@ import { UserLayout } from "@/components/layout/UserLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { formatCrypto, formatMoney, formatDate } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRightLeft, Wallet, Download, Activity, Clock, Plus, ListOrdered } from "lucide-react";
+import { ArrowRightLeft, Wallet, Download, Activity, Clock, Plus, ListOrdered, TrendingUp, Users } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { USDT_LOGO } from "@/lib/icons";
+import { USDT_LOGO, INR_LOGO, UPI_LOGO, IMPS_LOGO } from "@/lib/icons";
 
 export default function Dashboard() {
   const { data: userResp } = useGetCurrentUser();
@@ -18,102 +18,141 @@ export default function Dashboard() {
   return (
     <UserLayout>
       <div className="space-y-8 max-w-5xl mx-auto">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-            Welcome back, {user?.name || user?.email.split('@')[0]}
-          </h1>
-          <p className="text-muted-foreground mt-2 text-lg">Here's your account overview.</p>
+        <div className="flex items-end justify-between flex-wrap gap-4">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
+              Hello, {user?.name || user?.email.split('@')[0]} 👋
+            </h1>
+            <p className="text-muted-foreground mt-1 text-sm md:text-base">Aapka account overview neeche hai.</p>
+          </div>
+          <div className="hidden sm:flex items-center gap-3 text-xs text-muted-foreground bg-muted/40 px-3 py-2 rounded-full border">
+            <span className="font-semibold uppercase tracking-wider">Payouts</span>
+            <img src={UPI_LOGO} alt="UPI" className="h-4 w-auto" />
+            <img src={IMPS_LOGO} alt="IMPS" className="h-4 w-auto" />
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="bg-gradient-to-br from-primary via-primary to-primary/80 text-primary-foreground border-none shadow-xl shadow-primary/20 relative overflow-hidden">
-            <div className="absolute -top-4 -right-4 opacity-10">
-              <img src={USDT_LOGO} alt="" className="w-32 h-32" />
+        {/* Hero balance card — single full-width, native banking-app style */}
+        <Card className="relative overflow-hidden border-none shadow-2xl shadow-emerald-900/20 bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white">
+          <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle at 20% 20%, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
+          <img src={USDT_LOGO} alt="" className="absolute -right-8 -bottom-8 w-48 h-48 opacity-10 rotate-12" />
+          <CardContent className="relative p-6 md:p-8">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2 text-white/80 text-xs font-semibold uppercase tracking-wider">
+                <img src={USDT_LOGO} alt="USDT" className="w-5 h-5 rounded-full bg-white/20 p-0.5" />
+                Available Balance
+              </div>
+              <Badge className="bg-white/15 hover:bg-white/15 text-white border-white/20 font-semibold">USDT • TRC20/ERC20</Badge>
             </div>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-primary-foreground/80 font-semibold text-sm uppercase tracking-wider flex items-center gap-2">
-                <img src={USDT_LOGO} alt="USDT" className="w-5 h-5" />
-                USDT Balance
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-10 w-32 bg-primary-foreground/20" />
-              ) : (
-                <div className="flex flex-col">
-                  <span className="text-4xl font-extrabold tracking-tight">
-                    {formatCrypto(summary?.walletAvailableUsdt || "0")}
+            {isLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-12 w-48 bg-white/20" />
+                <Skeleton className="h-5 w-32 bg-white/15" />
+              </div>
+            ) : (
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-5xl md:text-6xl font-extrabold tracking-tight tabular-nums">
+                    {Number(summary?.walletAvailableUsdt || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <span className="text-primary-foreground/80 font-medium mt-1 text-sm">
-                    ≈ {formatMoney(summary?.estimatedInr || "0")}
-                  </span>
+                  <span className="text-xl font-bold text-white/70">USDT</span>
                 </div>
+                <div className="flex items-center gap-2 mt-3 text-white/90">
+                  <img src={INR_LOGO} alt="INR" className="w-6 h-6 drop-shadow" />
+                  <span className="font-semibold text-lg tabular-nums">≈ {formatMoney(summary?.estimatedInr || "0")}</span>
+                  <span className="text-xs text-white/60">at today's rate</span>
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3 mt-7">
+              <Link href="/sell">
+                <Button size="lg" className="w-full h-12 bg-white text-emerald-700 hover:bg-white/90 font-bold shadow-lg">
+                  <ArrowRightLeft className="mr-2 w-4 h-4" /> Sell Now
+                </Button>
+              </Link>
+              <Link href="/wallet/deposit">
+                <Button size="lg" variant="outline" className="w-full h-12 bg-white/10 hover:bg-white/20 border-white/30 text-white font-bold backdrop-blur-sm">
+                  <Download className="mr-2 w-4 h-4" /> Deposit
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Stat row */}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <Card className="hover-elevate transition-all border-muted relative overflow-hidden">
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between mb-2">
+                <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">Pending Orders</span>
+                <div className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 p-2 rounded-xl">
+                  <Clock className="w-4 h-4" />
+                </div>
+              </div>
+              {isLoading ? <Skeleton className="h-9 w-16" /> : (
+                <div className="text-3xl font-extrabold tracking-tight tabular-nums">{summary?.pendingOrderCount || 0}</div>
               )}
+              <div className="text-xs text-muted-foreground mt-1">Awaiting payment</div>
             </CardContent>
           </Card>
 
-          <Card className="hover-elevate transition-all border-muted">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-muted-foreground text-sm font-semibold uppercase tracking-wider">Pending Orders</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-10 w-16" />
-              ) : (
-                <div className="flex items-end justify-between">
-                  <span className="text-4xl font-extrabold tracking-tight">{summary?.pendingOrderCount || 0}</span>
-                  <div className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 p-2 rounded-full">
-                    <Clock className="w-5 h-5" />
-                  </div>
+          <Card className="hover-elevate transition-all border-muted relative overflow-hidden">
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between mb-2">
+                <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">Referral Earnings</span>
+                <div className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 p-2 rounded-xl">
+                  <Users className="w-4 h-4" />
+                </div>
+              </div>
+              {isLoading ? <Skeleton className="h-9 w-24" /> : (
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-extrabold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatCrypto(summary?.referralEarningUsdt || "0")}
+                  </span>
                 </div>
               )}
+              <div className="text-xs text-muted-foreground mt-1">Lifetime payouts</div>
             </CardContent>
           </Card>
 
-          <Card className="hover-elevate transition-all border-muted">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-muted-foreground text-sm font-semibold uppercase tracking-wider">Referral Earnings</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-10 w-24" />
-              ) : (
-                <div className="flex items-end justify-between">
-                  <div className="flex flex-col">
-                    <span className="text-4xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400">
-                      {formatCrypto(summary?.referralEarningUsdt || "0")}
-                    </span>
-                  </div>
-                  <div className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 p-2 rounded-full">
-                    <Activity className="w-5 h-5" />
-                  </div>
+          <Card className="hover-elevate transition-all border-muted relative overflow-hidden col-span-2 md:col-span-1">
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between mb-2">
+                <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">INR Equivalent</span>
+                <div className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 p-2 rounded-xl">
+                  <TrendingUp className="w-4 h-4" />
+                </div>
+              </div>
+              {isLoading ? <Skeleton className="h-9 w-32" /> : (
+                <div className="flex items-center gap-2">
+                  <img src={INR_LOGO} alt="" className="w-7 h-7" />
+                  <span className="text-3xl font-extrabold tracking-tight tabular-nums">
+                    {formatMoney(summary?.estimatedInr || "0")}
+                  </span>
                 </div>
               )}
+              <div className="text-xs text-muted-foreground mt-1">Wallet value today</div>
             </CardContent>
           </Card>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Link href="/sell">
-            <Button size="lg" className="w-full h-16 text-base font-bold shadow-md hover:scale-[1.02] transition-transform">
-              <ArrowRightLeft className="mr-2 w-5 h-5" /> Sell USDT
-            </Button>
-          </Link>
-          <Link href="/wallet/deposit">
-            <Button variant="secondary" size="lg" className="w-full h-16 text-base font-bold shadow-sm hover:scale-[1.02] transition-transform">
-              <Download className="mr-2 w-5 h-5" /> Deposit
-            </Button>
-          </Link>
-          <Link href="/orders">
-            <Button variant="outline" size="lg" className="w-full h-16 text-base font-bold shadow-sm hover:scale-[1.02] transition-transform">
-              <ListOrdered className="mr-2 w-5 h-5" /> Orders
-            </Button>
-          </Link>
-          <Link href="/referrals">
-            <Button variant="outline" size="lg" className="w-full h-16 text-base font-bold shadow-sm hover:scale-[1.02] transition-transform">
-              <Plus className="mr-2 w-5 h-5" /> Invite Friends
-            </Button>
-          </Link>
+        {/* Quick actions */}
+        <div className="grid grid-cols-4 gap-2 sm:gap-3">
+          {[
+            { href: "/sell", icon: <ArrowRightLeft className="w-5 h-5" />, label: "Sell", color: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300" },
+            { href: "/wallet/deposit", icon: <Download className="w-5 h-5" />, label: "Deposit", color: "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300" },
+            { href: "/orders", icon: <ListOrdered className="w-5 h-5" />, label: "Orders", color: "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300" },
+            { href: "/referrals", icon: <Plus className="w-5 h-5" />, label: "Refer", color: "bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300" },
+          ].map(a => (
+            <Link key={a.href} href={a.href}>
+              <button className="group w-full flex flex-col items-center gap-2 p-3 rounded-2xl border bg-card hover:border-primary/40 hover:shadow-md transition-all">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${a.color} group-hover:scale-110 transition-transform`}>
+                  {a.icon}
+                </div>
+                <span className="text-xs font-bold">{a.label}</span>
+              </button>
+            </Link>
+          ))}
         </div>
 
         <Card className="border-muted shadow-sm">

@@ -1,8 +1,10 @@
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export const USDT_LOGO = `${BASE}/logos/usdt.png`;
+export const INR_LOGO = `${BASE}/logos/inr.png`;
 export const UPI_LOGO = `${BASE}/logos/upi.png`;
 export const IMPS_LOGO = `${BASE}/logos/imps.png`;
+export const BRAND_LOGO = `${BASE}/logos/usdtmarket-logo.png`;
 
 const NETWORK_LOGOS: Record<string, string> = {
   TRC20: `${BASE}/logos/tron.png`,
