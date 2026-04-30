@@ -40,4 +40,27 @@ Mobile-first USDT-to-INR selling platform API.
 - **`SESSION_SECRET` is required in production** (must be ≥32 chars; server fails fast on boot otherwise).
 - **Optional secrets**: `ADMIN_EMAILS`, `TRONGRID_API_KEY`, `ETHERSCAN_API_KEY`, `BSCSCAN_API_KEY`, `POLYGONSCAN_API_KEY`, `ALLOWED_ORIGINS`, `APP_URL`, `SESSION_COOKIE_SAMESITE`.
 
+## USDTMarket Frontend (`artifacts/usdtmarket`)
+
+- **PWA**: `public/manifest.webmanifest` + `public/sw.js` + `public/icons/*`. Service worker uses network-first HTML, cache-first static. `useInstallPrompt()` in `src/lib/pwa.ts` powers the in-app install banner. `isStandalone()` is used at app boot to redirect installed/launched users to `/login`.
+- **Install funnel**: `/download` page (`src/pages/download.tsx`) handles three install paths:
+  1. **PWA** ("Install on this device") — Chrome's `beforeinstallprompt` flow.
+  2. **iOS Add-to-Home-Screen** — bottom-sheet instructions.
+  3. **Direct .APK download** — `/usdtmarket.apk` (real signed Trusted Web Activity APK).
+- **Install analytics**: `app_installs` DB table; events posted to `POST /api/app/install-event`, aggregates served by `GET /api/app/install-stats` (rate-limited, length-capped, no IP/PII stored).
+
+## APK build pipeline (`.tools/apk-build/`)
+
+Scripted, non-interactive build of the USDTMarket Android APK using Bubblewrap (Trusted Web Activity wrapper).
+
+- **Run**: `cd .tools/apk-build && JAVA_HOME=<graalvm-path> node build-apk.mjs all`
+  Stages: `sdk → lic → manifest → scaffold → keystore → tools → gradle → sign` (each stage individually idempotent — re-runs are cheap once cached).
+- **JDK**: Uses Nix-installed GraalVM JDK 19 (`$JAVA_HOME`). Bubblewrap's strict JDK-17 check is bypassed by going through `@bubblewrap/core` directly.
+- **Android SDK**: Auto-downloads command-line-tools + build-tools 34.0.0 to `~/.bubblewrap/android_sdk` (~536 MB on first run).
+- **Output**: `artifacts/usdtmarket/public/usdtmarket.apk` (~2.4 MB, signed).
+  - Package ID: `app.usdtmarket.twa`, version 1.0.0.
+  - Target host (TWA URL): `https://market-tracker-alexrai3221.replit.app/` — APK opens this URL in a Chrome-backed in-app webview.
+  - Keystore: `.tools/apk-build/android.keystore` (PKCS12, password `usdtmarket-2026`, alias `usdtmarket`). **Keep this file** — re-creating it changes the cert fingerprint and breaks updates for already-installed users.
+- **TWA verification**: `public/.well-known/assetlinks.json` published with the SHA-256 cert fingerprint `A3:DB:2D:84:13:C6:EE:58:C7:9D:92:02:FF:2E:2B:0A:01:51:BE:D6:5F:B6:6F:8B:81:3B:A3:63:A8:C3:77:D2`. Once the production deployment serves this file at `/.well-known/assetlinks.json`, Chrome will hide the URL bar inside the APK (full-screen native-app feel).
+
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.

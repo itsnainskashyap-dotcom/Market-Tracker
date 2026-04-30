@@ -15,4 +15,5 @@ export const TrackAppInstallRequestOutcome = {
   dismissed: "dismissed",
   ios_instructions: "ios_instructions",
   manual_link: "manual_link",
+  hero_apk: "hero_apk",
 } as const;

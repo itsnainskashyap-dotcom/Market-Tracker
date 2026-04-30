@@ -1921,7 +1921,7 @@ components:
           enum: [android, ios, desktop, unknown]
         outcome:
           type: string
-          enum: [prompted, accepted, dismissed, ios_instructions, manual_link]
+          enum: [prompted, accepted, dismissed, ios_instructions, manual_link, hero_apk]
         source:
           type: string
           nullable: true

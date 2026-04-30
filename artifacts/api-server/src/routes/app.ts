@@ -52,7 +52,7 @@ router.get(
 
     // "Installs" should mean accepted PWA installs OR iOS instructions clicks
     // (best proxy for actual user intent on iOS where outcome is unobservable).
-    const isInstall = sql`${appInstallsTable.outcome} in ('accepted', 'ios_instructions')`;
+    const isInstall = sql`${appInstallsTable.outcome} in ('accepted', 'ios_instructions', 'hero_apk')`;
 
     const [totalRow] = await db
       .select({ count: sql<number>`count(*)::int` })

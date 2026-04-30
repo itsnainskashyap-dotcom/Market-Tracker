@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.usdtmarket.twa",
+    "sha256_cert_fingerprints": ["A3:DB:2D:84:13:C6:EE:58:C7:9D:92:02:FF:2E:2B:0A:01:51:BE:D6:5F:B6:6F:8B:81:3B:A3:63:A8:C3:77:D2"]
+  }
+}]

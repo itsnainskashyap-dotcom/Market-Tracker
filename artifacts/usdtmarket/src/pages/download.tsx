@@ -13,6 +13,8 @@ import {
   Zap,
   ShieldCheck,
   Bell,
+  FileDown,
+  Package,
 } from "lucide-react";
 import {
   isAndroid,
@@ -62,7 +64,8 @@ export default function DownloadPage() {
       | "accepted"
       | "dismissed"
       | "ios_instructions"
-      | "manual_link",
+      | "manual_link"
+      | "hero_apk",
   ) => {
     try {
       await trackInstall.mutateAsync({
@@ -153,6 +156,17 @@ export default function DownloadPage() {
                 <CheckCircle2 className="w-4 h-4" />
                 App already installed
               </div>
+            ) : platform === "android" ? (
+              <a
+                href="/usdtmarket.apk"
+                download="USDTMarket.apk"
+                onClick={() => recordEvent("hero_apk")}
+                className="mt-6 inline-flex items-center justify-center gap-2 w-full max-w-xs h-14 bg-white hover:bg-white/95 text-emerald-700 text-base font-bold shadow-xl shadow-emerald-900/30 rounded-md transition-colors"
+                data-testid="link-download-apk-hero"
+              >
+                <Download className="w-5 h-5" />
+                Download .APK (2.4 MB)
+              </a>
             ) : (
               <Button
                 size="lg"
@@ -231,6 +245,37 @@ export default function DownloadPage() {
                 Upar wala install button dabao — Chrome ka native install dialog
                 khulega. App apke home screen pe ek alag icon ke saath aa
                 jayega, browser jaisa nahi lagega.
+              </p>
+            </div>
+          )}
+
+          {/* Direct APK download — works on any Android device */}
+          {(platform === "android" || platform === "desktop") && (
+            <div className="rounded-2xl border bg-card p-4 mt-3">
+              <div className="flex items-center gap-2 font-bold text-sm">
+                <Package className="w-4 h-4" /> Direct .APK download
+              </div>
+              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                Real Android app file (2.4 MB). Install karne ke liye:
+              </p>
+              <ol className="text-[12px] text-muted-foreground mt-2 space-y-1 pl-4 list-decimal">
+                <li>Niche button se <strong>USDTMarket.apk</strong> download karo</li>
+                <li>Phone me file kholo (Files / Downloads me)</li>
+                <li>Pehli baar "Unknown sources se install allow karo" prompt aaye to <strong>Allow</strong> tap karo</li>
+                <li><strong>Install</strong> dabao — bas, app ready</li>
+              </ol>
+              <a
+                href="/usdtmarket.apk"
+                download="USDTMarket.apk"
+                onClick={() => recordEvent("manual_link")}
+                className="mt-4 inline-flex items-center justify-center gap-2 w-full h-11 rounded-md bg-foreground text-background text-sm font-bold hover:opacity-90 active:opacity-80 transition-opacity"
+                data-testid="link-download-apk"
+              >
+                <FileDown className="w-4 h-4" />
+                Download .APK file
+              </a>
+              <p className="text-[10px] text-muted-foreground mt-2 text-center">
+                Package: <code className="font-mono">app.usdtmarket.twa</code> · v1.0.0
               </p>
             </div>
           )}

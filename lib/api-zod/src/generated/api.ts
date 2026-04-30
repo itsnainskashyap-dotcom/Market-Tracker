@@ -1001,6 +1001,7 @@ export const TrackAppInstallBody = zod.object({
     "dismissed",
     "ios_instructions",
     "manual_link",
+    "hero_apk",
   ]),
   source: zod.string().nullish(),
 });
