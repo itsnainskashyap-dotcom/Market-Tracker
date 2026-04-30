@@ -19,4 +19,6 @@ export interface UpdateAdminSettingsRequest {
   supportContact?: string;
   legalDisclaimer?: string;
   mockBlockchainVerification?: boolean;
+  payoutMethodUpiEnabled?: boolean;
+  payoutMethodImpsEnabled?: boolean;
 }

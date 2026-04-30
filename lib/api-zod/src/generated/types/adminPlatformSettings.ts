@@ -19,4 +19,6 @@ export interface AdminPlatformSettings {
   supportContact?: string;
   legalDisclaimer?: string;
   mockBlockchainVerification: boolean;
+  payoutMethodUpiEnabled: boolean;
+  payoutMethodImpsEnabled: boolean;
 }

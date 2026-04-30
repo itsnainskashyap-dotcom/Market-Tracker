@@ -10,6 +10,7 @@ import { asyncHandler } from "../lib/async-handler";
 import { requireAuth, type AuthedRequest } from "../auth/middleware";
 import { BadRequest, Forbidden, NotFound } from "../lib/errors";
 import { maskAccountNumber, maskUpiId } from "../lib/masking";
+import { getPlatformSettings } from "../lib/settings";
 
 const router: IRouter = Router();
 router.use(requireAuth);
@@ -148,6 +149,13 @@ router.post(
     };
     if (body.type !== "BANK" && body.type !== "UPI") {
       throw new BadRequest("type must be BANK or UPI");
+    }
+    const settings = await getPlatformSettings();
+    if (body.type === "UPI" && !settings.payoutMethodUpiEnabled) {
+      throw new BadRequest("UPI payouts are currently disabled by the platform");
+    }
+    if (body.type === "BANK" && !settings.payoutMethodImpsEnabled) {
+      throw new BadRequest("IMPS / Bank transfer payouts are currently disabled by the platform");
     }
     if (!body.label?.trim() || !body.accountHolderName?.trim()) {
       throw new BadRequest("label and accountHolderName are required");

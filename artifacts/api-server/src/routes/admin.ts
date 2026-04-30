@@ -1052,7 +1052,12 @@ router.patch(
       "maxWalletDepositUsdt",
     ];
     const stringKeys = ["platformName", "supportContact", "legalDisclaimer"];
-    const boolKeys = ["maintenanceMode", "mockBlockchainVerification"];
+    const boolKeys = [
+      "maintenanceMode",
+      "mockBlockchainVerification",
+      "payoutMethodUpiEnabled",
+      "payoutMethodImpsEnabled",
+    ];
     for (const key of numericKeys) {
       if (body[key] != null) patch[key] = Number(body[key]);
     }

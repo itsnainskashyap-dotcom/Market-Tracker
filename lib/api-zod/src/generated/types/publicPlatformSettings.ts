@@ -11,4 +11,6 @@ export interface PublicPlatformSettings {
   supportContact?: string | null;
   legalDisclaimer?: string | null;
   maintenanceMode?: boolean;
+  payoutMethodUpiEnabled: boolean;
+  payoutMethodImpsEnabled: boolean;
 }

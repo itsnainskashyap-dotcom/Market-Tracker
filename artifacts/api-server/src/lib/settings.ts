@@ -14,6 +14,8 @@ export interface PlatformSettings {
   supportContact: string;
   legalDisclaimer: string;
   mockBlockchainVerification: boolean;
+  payoutMethodUpiEnabled: boolean;
+  payoutMethodImpsEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
@@ -30,6 +32,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   legalDisclaimer:
     "Trading USDT involves risk. Please verify all transaction details before submitting.",
   mockBlockchainVerification: false,
+  payoutMethodUpiEnabled: true,
+  payoutMethodImpsEnabled: true,
 };
 
 let cache: { value: PlatformSettings; loadedAt: number } | null = null;

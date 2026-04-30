@@ -9,9 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Edit, Trash2, Network } from "lucide-react";
+import { Plus, Edit, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useState } from "react";
+import { getNetworkLogo } from "@/lib/icons";
 
 export default function AdminNetworksList() {
   const { data: networks, isLoading, refetch } = useListAdminNetworks();
@@ -162,15 +163,21 @@ export default function AdminNetworksList() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {isLoading ? (
             <Skeleton className="h-48 w-full rounded-xl" />
-          ) : networks?.map(net => (
+          ) : networks?.map(net => {
+            const logo = getNetworkLogo(net.chainKey);
+            return (
             <Card key={net.id} className={`border-muted shadow-sm ${!net.isActive ? 'opacity-60' : ''}`}>
               <CardContent className="p-6">
                 <div className="flex justify-between items-start mb-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">{net.chainKey}</div>
+                    {logo ? (
+                      <img src={logo} alt={net.chainName} className="w-11 h-11" />
+                    ) : (
+                      <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">{net.chainKey}</div>
+                    )}
                     <div>
                       <h3 className="font-bold text-lg leading-none">{net.chainName}</h3>
-                      <span className="text-xs text-muted-foreground">{net.tokenSymbol}</span>
+                      <span className="text-xs text-muted-foreground">{net.tokenSymbol} • {net.chainKey}</span>
                     </div>
                   </div>
                   <div className="flex gap-1">
@@ -189,7 +196,8 @@ export default function AdminNetworksList() {
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       </div>
     </AdminLayout>

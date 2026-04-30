@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Home, Wallet, ListOrdered, User, ArrowRightLeft } from "lucide-react";
 import { useGetCurrentUser } from "@workspace/api-client-react";
 import { NotificationBell } from "@/components/notification-bell";
+import { USDT_LOGO } from "@/lib/icons";
 
 interface UserLayoutProps {
   children: ReactNode;
@@ -15,15 +16,21 @@ export function UserLayout({ children }: UserLayoutProps) {
   return (
     <div className="min-h-[100dvh] flex flex-col bg-background md:flex-row">
       {/* Mobile Header */}
-      <header className="md:hidden sticky top-0 z-50 flex items-center justify-between px-4 h-16 bg-card border-b">
-        <Link href="/dashboard" className="font-bold text-primary text-xl tracking-tight">USDTMarket</Link>
+      <header className="md:hidden sticky top-0 z-50 flex items-center justify-between px-4 h-14 bg-card/90 backdrop-blur-md border-b">
+        <Link href="/dashboard" className="flex items-center gap-2">
+          <img src={USDT_LOGO} alt="USDT" className="w-7 h-7" />
+          <span className="font-bold text-foreground text-lg tracking-tight">USDT<span className="text-primary">Market</span></span>
+        </Link>
         <NotificationBell iconClassName="w-6 h-6 text-muted-foreground" />
       </header>
 
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r bg-card min-h-[100dvh] sticky top-0">
         <div className="p-6">
-          <Link href="/dashboard" className="font-bold text-primary text-2xl tracking-tight">USDTMarket</Link>
+          <Link href="/dashboard" className="flex items-center gap-2">
+            <img src={USDT_LOGO} alt="USDT" className="w-8 h-8" />
+            <span className="font-bold text-foreground text-2xl tracking-tight">USDT<span className="text-primary">Market</span></span>
+          </Link>
         </div>
         
         <nav className="flex-1 px-4 space-y-2 mt-4">
@@ -56,7 +63,7 @@ export function UserLayout({ children }: UserLayoutProps) {
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-card border-t flex items-center justify-around px-2 z-50 safe-area-bottom">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-card/95 backdrop-blur-md border-t flex items-center justify-around px-1 z-50 safe-area-bottom shadow-[0_-2px_10px_-2px_rgba(0,0,0,0.05)]">
         <MobileNavLink href="/dashboard" icon={<Home />} label="Home" active={location === "/dashboard"} />
         <MobileNavLink href="/sell" icon={<ArrowRightLeft />} label="Sell" active={location.startsWith("/sell")} />
         <MobileNavLink href="/wallet" icon={<Wallet />} label="Wallet" active={location.startsWith("/wallet")} />

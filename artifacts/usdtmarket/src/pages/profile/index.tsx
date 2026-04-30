@@ -1,6 +1,7 @@
 import { UserLayout } from "@/components/layout/UserLayout";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { useGetProfile, useUpdateProfile, useListPayoutMethods, useCreatePayoutMethod, useDeletePayoutMethod, useSetDefaultPayoutMethod, useLogout, PayoutMethodType } from "@workspace/api-client-react";
+import { useGetProfile, useUpdateProfile, useListPayoutMethods, useCreatePayoutMethod, useDeletePayoutMethod, useSetDefaultPayoutMethod, useLogout, useGetPublicSettings, PayoutMethodType } from "@workspace/api-client-react";
+import { UPI_LOGO, IMPS_LOGO } from "@/lib/icons";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,10 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { LogOut, User, Bell, CreditCard, Trash2, Star, Plus } from "lucide-react";
-import { useState, useEffect } from "react";
+import { LogOut, Bell, CreditCard, Trash2, Star, Plus } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 
@@ -19,7 +19,17 @@ export default function Profile() {
   const [, setLocation] = useLocation();
   const { data: profile, isLoading: profileLoading, refetch: refetchProfile } = useGetProfile();
   const { data: payoutMethods, isLoading: payoutLoading, refetch: refetchPayouts } = useListPayoutMethods();
-  
+  const { data: publicSettings } = useGetPublicSettings();
+
+  const upiEnabled = publicSettings?.payoutMethodUpiEnabled ?? true;
+  const impsEnabled = publicSettings?.payoutMethodImpsEnabled ?? true;
+  const allowedTypes = useMemo(() => {
+    const list: PayoutMethodType[] = [];
+    if (upiEnabled) list.push(PayoutMethodType.UPI);
+    if (impsEnabled) list.push(PayoutMethodType.BANK);
+    return list;
+  }, [upiEnabled, impsEnabled]);
+
   const updateProfile = useUpdateProfile();
   const createPayout = useCreatePayoutMethod();
   const deletePayout = useDeletePayoutMethod();
@@ -36,6 +46,12 @@ export default function Profile() {
   const [pmIfsc, setPmIfsc] = useState("");
   const [pmBank, setPmBank] = useState("");
 
+  // If the currently-selected type becomes disabled by admin, switch to the first allowed.
+  useEffect(() => {
+    if (allowedTypes.length === 0) return;
+    if (!allowedTypes.includes(pmType)) setPmType(allowedTypes[0]);
+  }, [allowedTypes, pmType]);
+
   const handleToggleNotification = (field: 'notifyOrderUpdates' | 'notifyReferralEarnings', value: boolean) => {
     updateProfile.mutate({
       data: { [field]: value }
@@ -48,6 +64,10 @@ export default function Profile() {
   };
 
   const handleAddPayoutMethod = () => {
+    if (!allowedTypes.includes(pmType)) {
+      toast.error("Selected payout type is currently disabled by the platform");
+      return;
+    }
     createPayout.mutate({
       data: {
         type: pmType,
@@ -173,7 +193,9 @@ export default function Profile() {
                 </div>
                 <Dialog open={isPayoutModalOpen} onOpenChange={setIsPayoutModalOpen}>
                   <DialogTrigger asChild>
-                    <Button size="sm"><Plus className="w-4 h-4 mr-1" /> Add New</Button>
+                    <Button size="sm" disabled={allowedTypes.length === 0}>
+                      <Plus className="w-4 h-4 mr-1" /> Add New
+                    </Button>
                   </DialogTrigger>
                   <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader>
@@ -182,15 +204,37 @@ export default function Profile() {
                     <div className="space-y-4 py-4">
                       <div className="space-y-2">
                         <Label>Type</Label>
-                        <Select value={pmType} onValueChange={(v: PayoutMethodType) => setPmType(v)}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value={PayoutMethodType.UPI}>UPI ID</SelectItem>
-                            <SelectItem value={PayoutMethodType.BANK}>Bank Transfer</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <div className="grid grid-cols-2 gap-3">
+                          {upiEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => setPmType(PayoutMethodType.UPI)}
+                              className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${pmType === PayoutMethodType.UPI ? "border-primary ring-1 ring-primary bg-primary/5" : "border-muted hover:border-primary/40"}`}
+                            >
+                              <img src={UPI_LOGO} alt="UPI" className="h-7 w-auto" />
+                              <div>
+                                <div className="font-bold text-sm leading-none">UPI</div>
+                                <div className="text-[11px] text-muted-foreground mt-0.5">name@bank</div>
+                              </div>
+                            </button>
+                          )}
+                          {impsEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => setPmType(PayoutMethodType.BANK)}
+                              className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${pmType === PayoutMethodType.BANK ? "border-primary ring-1 ring-primary bg-primary/5" : "border-muted hover:border-primary/40"}`}
+                            >
+                              <img src={IMPS_LOGO} alt="IMPS" className="h-7 w-auto" />
+                              <div>
+                                <div className="font-bold text-sm leading-none">IMPS</div>
+                                <div className="text-[11px] text-muted-foreground mt-0.5">Bank Transfer</div>
+                              </div>
+                            </button>
+                          )}
+                        </div>
+                        {!upiEnabled && !impsEnabled && (
+                          <p className="text-xs text-destructive">Both payout methods are currently disabled by the admin.</p>
+                        )}
                       </div>
                       <div className="space-y-2">
                         <Label>Label (Optional)</Label>
@@ -200,15 +244,16 @@ export default function Profile() {
                         <Label>Account Holder Name</Label>
                         <Input placeholder="John Doe" value={pmHolder} onChange={e => setPmHolder(e.target.value)} />
                       </div>
-                      
-                      {pmType === PayoutMethodType.UPI && (
+
+                      {pmType === PayoutMethodType.UPI && upiEnabled && (
                         <div className="space-y-2">
                           <Label>UPI ID</Label>
                           <Input placeholder="name@bank" value={pmUpi} onChange={e => setPmUpi(e.target.value)} />
+                          <p className="text-xs text-muted-foreground">The exact UPI ID where you want to receive INR.</p>
                         </div>
                       )}
 
-                      {pmType === PayoutMethodType.BANK && (
+                      {pmType === PayoutMethodType.BANK && impsEnabled && (
                         <>
                           <div className="space-y-2">
                             <Label>Account Number</Label>
@@ -222,10 +267,11 @@ export default function Profile() {
                             <Label>Bank Name</Label>
                             <Input placeholder="HDFC Bank" value={pmBank} onChange={e => setPmBank(e.target.value)} />
                           </div>
+                          <p className="text-xs text-muted-foreground">Funds are sent via IMPS to this bank account.</p>
                         </>
                       )}
                     </div>
-                    <Button onClick={handleAddPayoutMethod} disabled={createPayout.isPending} className="w-full">
+                    <Button onClick={handleAddPayoutMethod} disabled={createPayout.isPending || allowedTypes.length === 0} className="w-full">
                       Save Method
                     </Button>
                   </DialogContent>
@@ -242,19 +288,26 @@ export default function Profile() {
                     No payout methods added yet.
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {payoutMethods?.map(pm => (
                       <div key={pm.id} className={`flex items-center justify-between p-4 rounded-xl border transition-all ${pm.isDefault ? 'border-primary/50 bg-primary/5' : 'bg-card'}`}>
-                        <div className="flex gap-4 items-center">
-                          <div className={`p-3 rounded-full ${pm.type === 'UPI' ? 'bg-purple-100 text-purple-600' : 'bg-blue-100 text-blue-600'}`}>
-                            <CreditCard className="w-5 h-5" />
+                        <div className="flex gap-3 items-center min-w-0">
+                          <div className="h-12 w-12 rounded-xl bg-white border flex items-center justify-center flex-shrink-0 p-1.5">
+                            <img
+                              src={pm.type === "UPI" ? UPI_LOGO : IMPS_LOGO}
+                              alt={pm.type}
+                              className="max-h-full max-w-full object-contain"
+                            />
                           </div>
-                          <div>
-                            <div className="font-bold flex items-center gap-2">
+                          <div className="min-w-0">
+                            <div className="font-bold flex items-center gap-2 truncate">
                               {pm.label}
+                              <Badge variant="outline" className="text-[10px]">
+                                {pm.type === "UPI" ? "UPI" : "IMPS"}
+                              </Badge>
                               {pm.isDefault && <Badge variant="secondary" className="text-[10px] uppercase">Default</Badge>}
                             </div>
-                            <div className="text-sm text-muted-foreground">
+                            <div className="text-xs text-muted-foreground truncate">
                               {pm.accountHolderName} • {pm.type === 'UPI' ? pm.upiIdMasked : pm.accountNumberMasked}
                             </div>
                           </div>

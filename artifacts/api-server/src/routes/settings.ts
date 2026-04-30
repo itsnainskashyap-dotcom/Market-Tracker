@@ -13,6 +13,8 @@ router.get(
       supportContact: s.supportContact,
       legalDisclaimer: s.legalDisclaimer,
       maintenanceMode: s.maintenanceMode,
+      payoutMethodUpiEnabled: s.payoutMethodUpiEnabled,
+      payoutMethodImpsEnabled: s.payoutMethodImpsEnabled,
     });
   }),
 );

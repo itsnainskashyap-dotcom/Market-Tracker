@@ -998,6 +998,8 @@ export const GetPublicSettingsResponse = zod.object({
   supportContact: zod.string().nullish(),
   legalDisclaimer: zod.string().nullish(),
   maintenanceMode: zod.boolean().optional(),
+  payoutMethodUpiEnabled: zod.boolean(),
+  payoutMethodImpsEnabled: zod.boolean(),
 });
 
 /**
@@ -2269,6 +2271,8 @@ export const GetAdminSettingsResponse = zod.object({
   supportContact: zod.string().optional(),
   legalDisclaimer: zod.string().optional(),
   mockBlockchainVerification: zod.boolean(),
+  payoutMethodUpiEnabled: zod.boolean(),
+  payoutMethodImpsEnabled: zod.boolean(),
 });
 
 /**
@@ -2287,6 +2291,8 @@ export const UpdateAdminSettingsBody = zod.object({
   supportContact: zod.string().optional(),
   legalDisclaimer: zod.string().optional(),
   mockBlockchainVerification: zod.boolean().optional(),
+  payoutMethodUpiEnabled: zod.boolean().optional(),
+  payoutMethodImpsEnabled: zod.boolean().optional(),
 });
 
 export const UpdateAdminSettingsResponse = zod.object({
@@ -2302,6 +2308,8 @@ export const UpdateAdminSettingsResponse = zod.object({
   supportContact: zod.string().optional(),
   legalDisclaimer: zod.string().optional(),
   mockBlockchainVerification: zod.boolean(),
+  payoutMethodUpiEnabled: zod.boolean(),
+  payoutMethodImpsEnabled: zod.boolean(),
 });
 
 /**

@@ -14,7 +14,8 @@ import {
   useGetWallet,
   useListPayoutMethods,
   PayoutMethodType,
-  OrderStatus
+  OrderStatus,
+  useGetPublicSettings
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { toast } from "sonner";
 import { ArrowRight, Coins, ShieldCheck, Wallet, ChevronLeft, Copy, CheckCircle2 } from "lucide-react";
 import { formatCrypto, formatMoney } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";
+import { USDT_LOGO, UPI_LOGO, IMPS_LOGO, getNetworkLogo } from "@/lib/icons";
 
 export default function Sell() {
   const [, setLocation] = useLocation();
@@ -35,6 +37,16 @@ export default function Sell() {
   const { data: networks, isLoading: networksLoading } = useListActiveNetworks();
   const { data: wallet } = useGetWallet();
   const { data: payoutMethods } = useListPayoutMethods();
+  const { data: publicSettings } = useGetPublicSettings();
+  const upiEnabled = publicSettings?.payoutMethodUpiEnabled ?? true;
+  const impsEnabled = publicSettings?.payoutMethodImpsEnabled ?? true;
+  const enabledPayoutMethods = useMemo(
+    () =>
+      (payoutMethods ?? []).filter(pm =>
+        pm.type === PayoutMethodType.UPI ? upiEnabled : impsEnabled
+      ),
+    [payoutMethods, upiEnabled, impsEnabled]
+  );
   
   // Mutations
   const createOrder = useCreateOrder();
@@ -305,22 +317,36 @@ export default function Sell() {
                   <Label className="text-base">Select Payout Method</Label>
                   <Link href="/profile" className="text-sm text-primary font-semibold hover:underline">Add New</Link>
                 </div>
-                {payoutMethods?.length === 0 ? (
+                {enabledPayoutMethods.length === 0 ? (
                   <div className="p-4 border border-dashed rounded-xl text-center text-muted-foreground">
-                    No payout methods found. <Link href="/profile" className="text-primary hover:underline">Add one first.</Link>
+                    {(payoutMethods?.length ?? 0) === 0
+                      ? <>No payout methods found. <Link href="/profile" className="text-primary hover:underline">Add one first.</Link></>
+                      : <>None of your saved payout methods are currently enabled by the platform. <Link href="/profile" className="text-primary hover:underline">Add a new one.</Link></>}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {payoutMethods?.map(pm => (
+                    {enabledPayoutMethods.map(pm => (
                       <Card 
                         key={pm.id}
                         className={`cursor-pointer transition-all hover-elevate ${payoutMethodId === pm.id ? 'border-primary ring-1 ring-primary bg-primary/5' : 'border-muted'}`}
                         onClick={() => setPayoutMethodId(pm.id)}
                       >
-                        <CardContent className="p-4">
-                          <div className="font-bold mb-1">{pm.label} <Badge variant="outline" className="ml-2">{pm.type}</Badge></div>
-                          <div className="text-sm text-muted-foreground">
-                            {pm.type === PayoutMethodType.UPI ? pm.upiIdMasked : pm.accountNumberMasked}
+                        <CardContent className="p-4 flex items-center gap-3">
+                          <img
+                            src={pm.type === PayoutMethodType.UPI ? UPI_LOGO : IMPS_LOGO}
+                            alt={pm.type}
+                            className="h-8 w-auto object-contain"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="font-bold mb-0.5 truncate flex items-center gap-2">
+                              {pm.label}
+                              <Badge variant="outline" className="text-[10px]">
+                                {pm.type === PayoutMethodType.UPI ? "UPI" : "IMPS"}
+                              </Badge>
+                            </div>
+                            <div className="text-xs text-muted-foreground truncate">
+                              {pm.type === PayoutMethodType.UPI ? pm.upiIdMasked : pm.accountNumberMasked}
+                            </div>
                           </div>
                         </CardContent>
                       </Card>
@@ -351,25 +377,30 @@ export default function Sell() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {networksLoading ? (
                   <Skeleton className="h-24 w-full" />
-                ) : networks?.filter(n => n.isActive).map(net => (
-                  <Card 
-                    key={net.id}
-                    className="cursor-pointer transition-all hover-elevate border-muted hover:border-primary"
-                    onClick={() => handleSelectNetwork(net.id)}
-                  >
-                    <CardContent className="p-4 flex items-center gap-4">
-                      {net.networkSvgIcon ? (
-                        <SafeSvg svg={net.networkSvgIcon} className="w-8 h-8" />
-                      ) : (
-                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">{net.chainKey}</div>
-                      )}
-                      <div>
-                        <div className="font-bold">{net.chainName}</div>
-                        <div className="text-xs text-muted-foreground">Min: {net.minDeposit} USDT</div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                ) : networks?.filter(n => n.isActive).map(net => {
+                  const logo = getNetworkLogo(net.chainKey);
+                  return (
+                    <Card
+                      key={net.id}
+                      className="cursor-pointer transition-all hover-elevate border-muted hover:border-primary"
+                      onClick={() => handleSelectNetwork(net.id)}
+                    >
+                      <CardContent className="p-4 flex items-center gap-4">
+                        {logo ? (
+                          <img src={logo} alt={net.chainName} className="w-10 h-10" />
+                        ) : net.networkSvgIcon ? (
+                          <SafeSvg svg={net.networkSvgIcon} className="w-10 h-10" />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">{net.chainKey}</div>
+                        )}
+                        <div>
+                          <div className="font-bold">{net.chainName}</div>
+                          <div className="text-xs text-muted-foreground">{net.chainKey} • Min {net.minDeposit} USDT</div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -383,8 +414,13 @@ export default function Sell() {
                 <CardDescription>Send exactly <strong className="text-foreground">{sellAmount} USDT</strong> to the address below</CardDescription>
               </CardHeader>
               <CardContent className="p-8 flex flex-col items-center space-y-6">
-                <div className="bg-white p-4 rounded-xl shadow-sm border">
+                <div className="bg-white p-4 rounded-xl shadow-sm border relative">
                   <QRCodeSVG value={depositAddress} size={200} />
+                  <img
+                    src={USDT_LOGO}
+                    alt="USDT"
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 bg-white rounded-full p-1 border"
+                  />
                 </div>
                 
                 <div className="w-full space-y-2">

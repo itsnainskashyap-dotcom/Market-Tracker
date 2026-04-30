@@ -148,6 +148,8 @@ router.post(
     const feeAmountInr = decimalMul(grossInr, feeFraction, 2);
     const finalPayoutInr = decimalSub(grossInr, feeAmountInr);
 
+    const settings = await getPlatformSettings();
+
     let payoutSnapshot: unknown = null;
     if (body.payoutMethodId) {
       const pm = await db
@@ -163,6 +165,12 @@ router.post(
       if (pm.length === 0)
         throw new BadRequest("Selected payout method not found");
       const m = pm[0];
+      if (m.type === "UPI" && !settings.payoutMethodUpiEnabled) {
+        throw new BadRequest("UPI payouts are currently disabled by the platform");
+      }
+      if (m.type === "BANK" && !settings.payoutMethodImpsEnabled) {
+        throw new BadRequest("IMPS / Bank transfer payouts are currently disabled by the platform");
+      }
       payoutSnapshot = {
         type: m.type,
         label: m.label,
@@ -175,7 +183,6 @@ router.post(
       };
     }
 
-    const settings = await getPlatformSettings();
     const expiresAt = new Date(
       Date.now() + settings.orderExpiryMinutes * 60 * 1000,
     );

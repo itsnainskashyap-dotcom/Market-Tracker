@@ -449,6 +449,8 @@ export interface PublicPlatformSettings {
   supportContact?: string | null;
   legalDisclaimer?: string | null;
   maintenanceMode?: boolean;
+  payoutMethodUpiEnabled: boolean;
+  payoutMethodImpsEnabled: boolean;
 }
 
 export interface AdminOverview {
@@ -521,6 +523,8 @@ export interface AdminPlatformSettings {
   supportContact?: string;
   legalDisclaimer?: string;
   mockBlockchainVerification: boolean;
+  payoutMethodUpiEnabled: boolean;
+  payoutMethodImpsEnabled: boolean;
 }
 
 export interface UpdateAdminSettingsRequest {
@@ -536,6 +540,8 @@ export interface UpdateAdminSettingsRequest {
   supportContact?: string;
   legalDisclaimer?: string;
   mockBlockchainVerification?: boolean;
+  payoutMethodUpiEnabled?: boolean;
+  payoutMethodImpsEnabled?: boolean;
 }
 
 export interface AdminActionLog {

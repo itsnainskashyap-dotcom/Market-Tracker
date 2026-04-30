@@ -7,6 +7,7 @@ import { ArrowRightLeft, Wallet, Download, Activity, Clock, Plus, ListOrdered } 
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { USDT_LOGO } from "@/lib/icons";
 
 export default function Dashboard() {
   const { data: userResp } = useGetCurrentUser();
@@ -25,12 +26,15 @@ export default function Dashboard() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="bg-primary text-primary-foreground border-none shadow-lg relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-4 opacity-20">
-              <Wallet className="w-24 h-24" />
+          <Card className="bg-gradient-to-br from-primary via-primary to-primary/80 text-primary-foreground border-none shadow-xl shadow-primary/20 relative overflow-hidden">
+            <div className="absolute -top-4 -right-4 opacity-10">
+              <img src={USDT_LOGO} alt="" className="w-32 h-32" />
             </div>
-            <CardHeader>
-              <CardTitle className="text-primary-foreground/80 font-medium">Available Balance</CardTitle>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-primary-foreground/80 font-semibold text-sm uppercase tracking-wider flex items-center gap-2">
+                <img src={USDT_LOGO} alt="USDT" className="w-5 h-5" />
+                USDT Balance
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {isLoading ? (
@@ -40,7 +44,7 @@ export default function Dashboard() {
                   <span className="text-4xl font-extrabold tracking-tight">
                     {formatCrypto(summary?.walletAvailableUsdt || "0")}
                   </span>
-                  <span className="text-primary-foreground/80 font-medium mt-1">
+                  <span className="text-primary-foreground/80 font-medium mt-1 text-sm">
                     ≈ {formatMoney(summary?.estimatedInr || "0")}
                   </span>
                 </div>

@@ -1881,7 +1881,7 @@ components:
 
     PublicPlatformSettings:
       type: object
-      required: [platformName]
+      required: [platformName, payoutMethodUpiEnabled, payoutMethodImpsEnabled]
       properties:
         platformName:
           type: string
@@ -1892,6 +1892,10 @@ components:
           type: string
           nullable: true
         maintenanceMode:
+          type: boolean
+        payoutMethodUpiEnabled:
+          type: boolean
+        payoutMethodImpsEnabled:
           type: boolean
 
     AdminOverview:
@@ -2030,6 +2034,8 @@ components:
         - minWalletDepositUsdt
         - maxWalletDepositUsdt
         - mockBlockchainVerification
+        - payoutMethodUpiEnabled
+        - payoutMethodImpsEnabled
       properties:
         platformName:
           type: string
@@ -2054,6 +2060,10 @@ components:
         legalDisclaimer:
           type: string
         mockBlockchainVerification:
+          type: boolean
+        payoutMethodUpiEnabled:
+          type: boolean
+        payoutMethodImpsEnabled:
           type: boolean
 
     UpdateAdminSettingsRequest:
@@ -2082,6 +2092,10 @@ components:
         legalDisclaimer:
           type: string
         mockBlockchainVerification:
+          type: boolean
+        payoutMethodUpiEnabled:
+          type: boolean
+        payoutMethodImpsEnabled:
           type: boolean
 
     AdminActionLog:
